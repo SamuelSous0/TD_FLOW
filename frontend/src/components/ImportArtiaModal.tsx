@@ -21,11 +21,11 @@ import {
   Usuario,
 } from '../types';
 
-interface ImportArtiaModalProps {
-  usuarioAtual: Usuario;
-  equipe: Usuario[];
-  onClose: () => void;
-  onImported: (titulo: string) => void;
+export interface ImportArtiaModalProps {
+  readonly usuarioAtual: Usuario;
+  readonly equipe: Usuario[];
+  readonly onClose: () => void;
+  readonly onImported: (titulo: string) => void;
 }
 
 export function ImportArtiaModal({
@@ -117,20 +117,24 @@ export function ImportArtiaModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-surface-container-lowest dark:bg-[#1d1b20] border border-outline-variant/60 dark:border-[#494551] rounded-2xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-outline-variant/50 dark:border-[#494551] flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold text-on-surface dark:text-[#e6e0e9] flex items-center gap-2">
-              <Download className="h-5 w-5 text-primary dark:text-inverse-primary" />
-              Importar Atividades Pendentes do Artia
-            </h2>
-            <p className="text-xs text-on-surface-variant dark:text-[#cbc4d2] mt-0.5">
-              {artiaUserNome
-                ? `Usuário Artia vinculado: ${artiaUserNome}`
-                : 'Consulta em tempo real (somente leitura) das atividades não concluídas no Artia.'}
-            </p>
+    <div className="fixed inset-0 z-50 bg-[#141218]/65 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-surface-container-lowest dark:bg-[#1d1b20] border border-outline-variant/40 dark:border-[#494551] rounded-2xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+        {/* Header padrão Stitch */}
+        <div className="px-6 py-4 bg-surface-container-low dark:bg-[#211f26] border-b border-outline-variant/30 dark:border-[#494551]/60 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-lg bg-primary text-on-primary flex items-center justify-center shrink-0">
+              <Download className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-on-surface dark:text-[#e6e0e9]">
+                Importar Atividades Pendentes do Artia
+              </h2>
+              <p className="text-xs text-on-surface-variant dark:text-[#cbc4d2] mt-0.5">
+                {artiaUserNome
+                  ? `Conta Artia: ${artiaUserNome}`
+                  : 'Atividades não concluídas vinculadas à sua conta no Artia.'}
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-1.5">
             <button
@@ -146,15 +150,15 @@ export function ImportArtiaModal({
               type="button"
               onClick={onClose}
               title="Fechar"
-              className="p-2 rounded-lg hover:bg-surface-container dark:hover:bg-[#2b2930] text-on-surface-variant dark:text-[#cbc4d2] transition cursor-pointer"
+              className="p-2 rounded-lg hover:bg-surface-container dark:hover:bg-[#2b2930] text-outline hover:text-on-surface dark:hover:text-[#e6e0e9] transition cursor-pointer"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
         {/* Opções de importação */}
-        <div className="px-6 py-3 bg-surface-container-low dark:bg-[#242229] border-b border-outline-variant/40 dark:border-[#494551] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <div className="px-6 py-3.5 bg-surface-container-low/60 dark:bg-[#211f26]/60 border-b border-outline-variant/30 dark:border-[#494551]/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           {isTechLead && colaboradores.length > 0 && (
             <label className="flex flex-col gap-1">
               <span className="font-semibold text-on-surface-variant dark:text-[#cbc4d2]">
@@ -233,7 +237,7 @@ export function ImportArtiaModal({
         {/* Corpo */}
         <div className="p-6 overflow-y-auto flex-1 space-y-3">
           {erro && (
-            <div className="flex items-start gap-2 rounded-xl bg-error-container/70 text-on-error-container px-4 py-3 text-xs">
+            <div className="flex items-start gap-2 rounded-xl bg-error-container dark:bg-[#93000a]/35 border border-error/30 text-on-error-container dark:text-[#ffdad6] px-4 py-3 text-xs font-medium">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{erro}</span>
             </div>
@@ -256,11 +260,11 @@ export function ImportArtiaModal({
               return (
                 <div
                   key={item.artiaActivityId}
-                  className="rounded-xl border border-outline-variant/50 dark:border-[#494551] bg-surface-container-low/60 dark:bg-[#25232b] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="rounded-xl border border-outline-variant/40 dark:border-[#494551]/60 bg-surface-container-low dark:bg-[#211f26] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-mono px-2 py-0.5 rounded bg-surface-container dark:bg-[#322f38] text-on-surface-variant dark:text-[#cbc4d2]">
+                      <span className="text-xs font-mono px-2 py-0.5 rounded bg-surface-container dark:bg-[#2b2930] text-on-surface-variant dark:text-[#cbc4d2]">
                         #{item.artiaActivityId}
                       </span>
                       <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-secondary-container/70 dark:bg-primary/25 text-on-secondary-container dark:text-inverse-primary">
@@ -302,7 +306,7 @@ export function ImportArtiaModal({
 
                   <div className="shrink-0">
                     {item.jaImportada ? (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary-fixed dark:bg-primary/30 text-on-primary-fixed dark:text-inverse-primary">
                         <CheckCircle2 className="h-4 w-4" />
                         Já importada
                       </span>

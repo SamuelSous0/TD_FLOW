@@ -868,7 +868,7 @@ export function App() {
                 </div>
                 <div className="text-xs text-on-surface-variant dark:text-[#cbc4d2] whitespace-nowrap">
                   {isTvUser
-                    ? 'TV / Somente leitura'
+                    ? 'Modo TV'
                     : isTechLead
                     ? 'Tech Lead'
                     : 'Colaborador'}

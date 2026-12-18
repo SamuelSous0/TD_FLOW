@@ -5,6 +5,7 @@ import {
   Calendar,
   ChevronDown,
   ChevronUp,
+  ClipboardList,
   Clock,
   ExternalLink,
   Loader2,
@@ -183,7 +184,9 @@ function monthInputToMesAno(value: string): string {
   return month && year ? `${month}/${year}` : '';
 }
 
-export function SprintHorasPanel() {
+export interface SprintHorasPanelProps {}
+
+export function SprintHorasPanel(_props: SprintHorasPanelProps) {
   const [monthValue, setMonthValue] = useState(getCurrentMonthInput);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
@@ -218,19 +221,24 @@ export function SprintHorasPanel() {
 
   return (
     <section className="space-y-6">
-      {/* Cabeçalho com filtro de mês/ano */}
-      <div className="bg-surface-container-lowest dark:bg-[#1d1b20] border border-outline-variant/40 dark:border-[#494551]/60 rounded-xl px-6 py-4 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-bold tracking-tight text-primary dark:text-inverse-primary">
-            Horas por Cliente / Sprint — Artia
-          </h2>
-          <p className="text-xs text-outline mt-0.5">
-            Contabilização exclusiva para Tech Lead das pastas{' '}
-            <span className="font-medium">
-              Cliente &gt; Sprints &gt; {monthInputToMesAno(monthValue)}
-            </span>{' '}
-            (somente leitura).
-          </p>
+      {/* Cabeçalho com filtro de mês/ano — Padrão Stitch */}
+      <div className="bg-surface-container-lowest dark:bg-[#1d1b20] border border-outline-variant/40 dark:border-[#494551]/60 rounded-xl p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-10 rounded-lg bg-primary text-on-primary flex items-center justify-center shrink-0">
+            <Clock className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-base font-bold tracking-tight text-on-surface dark:text-[#e6e0e9]">
+              Horas por Cliente / Sprint — Artia
+            </h2>
+            <p className="text-xs text-on-surface-variant dark:text-[#cbc4d2] mt-0.5">
+              Contabilização das pastas{' '}
+              <span className="font-medium text-on-surface dark:text-[#e6e0e9]">
+                Cliente &gt; Sprints &gt; {monthInputToMesAno(monthValue)}
+              </span>
+              .
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2.5">
@@ -257,51 +265,54 @@ export function SprintHorasPanel() {
       </div>
 
       {erro && (
-        <div className="flex items-start gap-2 rounded-xl bg-error-container/70 text-on-error-container px-4 py-3 text-xs">
+        <div className="flex items-start gap-2 rounded-xl bg-error-container dark:bg-[#93000a]/35 border border-error/30 text-on-error-container dark:text-[#ffdad6] px-4 py-3 text-xs font-medium">
           <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
           <span>{erro}</span>
         </div>
       )}
 
-      {/* KPIs da Sprint */}
+      {/* KPIs da Sprint (alinhados aos KPI Cards Stitch) */}
       {dados && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-surface-container-lowest dark:bg-[#1d1b20] border border-outline-variant/40 dark:border-[#494551]/60 rounded-xl p-5 flex items-center justify-between">
+          <div className="bg-surface-container-low dark:bg-[#1d1b20] border border-outline-variant/30 dark:border-[#494551]/60 rounded-xl p-4 shadow-xs flex items-center justify-between">
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-outline">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant dark:text-[#cbc4d2]">
                 Clientes na Sprint ({dados.mesAno})
               </div>
-              <div className="text-3xl font-extrabold text-on-surface dark:text-[#e6e0e9] mt-1">
+              <div className="text-2xl font-bold text-on-surface dark:text-[#e6e0e9] mt-1 tabular-nums">
                 {dados.totalClientes}
               </div>
             </div>
-            <div className="h-10 w-10 rounded-xl bg-secondary-container/70 dark:bg-primary/25 text-primary dark:text-inverse-primary flex items-center justify-center">
+            <div className="h-11 w-11 rounded-lg bg-secondary-container dark:bg-secondary/35 text-secondary dark:text-secondary-fixed flex items-center justify-center shrink-0">
               <Building2 className="h-5 w-5" />
             </div>
           </div>
 
-          <div className="bg-surface-container-lowest dark:bg-[#1d1b20] border border-outline-variant/40 dark:border-[#494551]/60 rounded-xl p-5 flex items-center justify-between">
+          <div className="bg-surface-container-low dark:bg-[#1d1b20] border border-outline-variant/30 dark:border-[#494551]/60 rounded-xl p-4 shadow-xs flex items-center justify-between">
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-outline">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant dark:text-[#cbc4d2]">
                 Horas Apontadas (Total)
               </div>
-              <div className="text-3xl font-extrabold text-primary dark:text-inverse-primary mt-1">
+              <div className="text-2xl font-bold text-primary dark:text-inverse-primary mt-1 tabular-nums">
                 {dados.totalHorasRealizadas.toFixed(2)}h
               </div>
             </div>
-            <div className="h-10 w-10 rounded-xl bg-primary-fixed dark:bg-primary-container/40 text-on-primary-fixed dark:text-primary-fixed flex items-center justify-center">
+            <div className="h-11 w-11 rounded-lg bg-primary-container/15 dark:bg-primary-container/30 text-primary dark:text-inverse-primary flex items-center justify-center shrink-0">
               <Clock className="h-5 w-5" />
             </div>
           </div>
 
-          <div className="bg-surface-container-lowest dark:bg-[#1d1b20] border border-outline-variant/40 dark:border-[#494551]/60 rounded-xl p-5 flex items-center justify-between">
+          <div className="bg-surface-container-low dark:bg-[#1d1b20] border border-outline-variant/30 dark:border-[#494551]/60 rounded-xl p-4 shadow-xs flex items-center justify-between">
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-outline">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant dark:text-[#cbc4d2]">
                 Atividades Contabilizadas
               </div>
-              <div className="text-3xl font-extrabold text-on-surface dark:text-[#e6e0e9] mt-1">
+              <div className="text-2xl font-bold text-on-surface dark:text-[#e6e0e9] mt-1 tabular-nums">
                 {dados.totalAtividades}
               </div>
+            </div>
+            <div className="h-11 w-11 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+              <ClipboardList className="h-5 w-5" />
             </div>
           </div>
         </div>
@@ -340,7 +351,7 @@ export function SprintHorasPanel() {
                 <button
                   type="button"
                   onClick={() => setExpandidoId(aberto ? null : c.folderId)}
-                  className="w-full px-5 py-4 flex flex-wrap items-center justify-between gap-4 text-left hover:bg-surface-container-low/60 dark:hover:bg-[#242229] transition cursor-pointer"
+                  className="w-full px-5 py-4 flex flex-wrap items-center justify-between gap-4 text-left hover:bg-surface-container-low dark:hover:bg-[#211f26] transition cursor-pointer"
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-2.5 flex-wrap">
@@ -409,7 +420,7 @@ export function SprintHorasPanel() {
                 </button>
 
                 {aberto && (
-                  <div className="border-t border-outline-variant/40 dark:border-[#494551]/60 px-5 py-3 bg-surface-container-low/40 dark:bg-[#19171c] space-y-3">
+                  <div className="border-t border-outline-variant/30 dark:border-[#494551]/60 px-5 py-4 bg-surface-container-low/50 dark:bg-[#141218]/60 space-y-3">
                     <SprintDonutChart cliente={c} />
 
                     {c.atividades.length === 0 ? (
