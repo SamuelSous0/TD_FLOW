@@ -3,12 +3,14 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
+  Edit3,
   ExternalLink,
   MessageSquare,
   RefreshCw,
   Send,
   ShieldAlert,
   Tag,
+  Trash2,
   UserCheck,
   X,
 } from 'lucide-react';
@@ -46,6 +48,15 @@ function calcularHoras(inicio: string, fim: string): number | null {
   const diff = h2 * 60 + m2 - (h1 * 60 + m1);
   if (diff <= 0 || diff > 24 * 60) return null;
   return Number((diff / 60).toFixed(2));
+}
+
+function derivarHoraFim(inicio: string, duration: number): string {
+  if (!/^\d{2}:\d{2}$/.test(inicio)) return '10:00';
+  const [h, m] = inicio.split(':').map(Number);
+  const totalMin = Math.min(23 * 60 + 59, h * 60 + m + Math.round(duration * 60));
+  const fh = String(Math.floor(totalMin / 60)).padStart(2, '0');
+  const fm = String(totalMin % 60).padStart(2, '0');
+  return `${fh}:${fm}`;
 }
 
 function normalizeText(value: string): string {
@@ -109,6 +120,9 @@ export const ApontamentoHorasModal: React.FC<ApontamentoHorasModalProps> = ({
   const [sendingComment, setSendingComment] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [editandoArtiaId, setEditandoArtiaId] = useState<string | null>(null);
+  const [confirmandoExclusaoKey, setConfirmandoExclusaoKey] = useState<string | null>(null);
+  const [deletingKey, setDeletingKey] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
 
@@ -131,6 +145,12 @@ export const ApontamentoHorasModal: React.FC<ApontamentoHorasModalProps> = ({
   const ehHoraExtra = /extra/i.test(tipoApontamento);
   const artiaReadOnly = Boolean(artiaContexto?.readOnly);
 
+  useEffect(() => {
+    if (!ehHoraExtra && autorizadoPor) {
+      setAutorizadoPor('');
+    }
+  }, [ehHoraExtra, autorizadoPor]);
+
   const statusAtualArtiaNome = useMemo(() => {
     if (atividadeSelecionada?.artiaStatusName) {
       return atividadeSelecionada.artiaStatusName;
@@ -149,10 +169,103 @@ export const ApontamentoHorasModal: React.FC<ApontamentoHorasModalProps> = ({
     artiaContexto?.customStatuses,
   ]);
 
-  // Mantém "Manter status atual" por padrão para evitar mudança acidental de status ao lançar horas
+  // Mantém "Manter status atual" por padrão e cancela edição ao trocar de atividade
   useEffect(() => {
     setCustomStatusId('');
+    setEditandoArtiaId(null);
+    setConfirmandoExclusaoKey(null);
   }, [atividadeSelecionada?.id]);
+
+  function iniciarEdicaoArtia(entry: {
+    artiaTimeEntryId: string;
+    dateAt: string;
+    startTime: string | null;
+    endTime: string | null;
+    duration: number;
+    observation: string;
+    tipoApontamento?: string | null;
+    autorizadoPor?: string | null;
+    justificativa?: string | null;
+  }) {
+    setErro(null);
+    setAviso(null);
+    setConfirmandoExclusaoKey(null);
+    setEditandoArtiaId(entry.artiaTimeEntryId);
+    const ini = entry.startTime && /^\d{2}:\d{2}$/.test(entry.startTime) ? entry.startTime : '09:00';
+    const fim =
+      entry.endTime && /^\d{2}:\d{2}$/.test(entry.endTime)
+        ? entry.endTime
+        : derivarHoraFim(ini, entry.duration || 1);
+    const tipo = entry.tipoApontamento || tipoOptions[0] || 'Período de Trabalho';
+    const ehExtra = /extra/i.test(tipo);
+
+    setDataApontamento(entry.dateAt.slice(0, 10) || hojeSaoPaulo());
+    setHoraInicio(ini);
+    setHoraFim(fim);
+    setTipoApontamento(tipo);
+    setAutorizadoPor(ehExtra ? entry.autorizadoPor ?? '' : '');
+    setJustificativa(entry.justificativa ?? '');
+    setDescricao(entry.observation || '');
+  }
+
+  function cancelarEdicao() {
+    setEditandoArtiaId(null);
+    setDataApontamento(hojeSaoPaulo());
+    setHoraInicio('09:00');
+    setHoraFim('10:00');
+    setTipoApontamento(tipoOptions[0] ?? 'Período de Trabalho');
+    setAutorizadoPor('');
+    setJustificativa('');
+    setDescricao('');
+  }
+
+  async function handleExcluirArtia(artiaTimeEntryId: string) {
+    const key = `artia:${artiaTimeEntryId}`;
+    setDeletingKey(key);
+    setErro(null);
+    setAviso(null);
+    try {
+      await api.apagarApontamentoArtia(artiaTimeEntryId);
+      if (editandoArtiaId === artiaTimeEntryId) {
+        cancelarEdicao();
+      }
+      setConfirmandoExclusaoKey(null);
+      await carregarHistorico(atividadeSelecionada);
+      onUpdated?.();
+      setAviso(`Apontamento #${artiaTimeEntryId} apagado do Artia com sucesso.`);
+    } catch (err) {
+      setErro(
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível apagar o apontamento no Artia.'
+      );
+    } finally {
+      setDeletingKey(null);
+    }
+  }
+
+  async function handleExcluirLocal(apontamentoId: string) {
+    if (!atividadeSelecionada || isDiretoArtia) return;
+    const key = `local:${apontamentoId}`;
+    setDeletingKey(key);
+    setErro(null);
+    setAviso(null);
+    try {
+      await api.apagarApontamentoLocal(atividadeSelecionada.id, apontamentoId);
+      setConfirmandoExclusaoKey(null);
+      await carregarHistorico(atividadeSelecionada);
+      onUpdated?.();
+      setAviso('Apontamento local apagado com sucesso.');
+    } catch (err) {
+      setErro(
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível apagar o apontamento local.'
+      );
+    } finally {
+      setDeletingKey(null);
+    }
+  }
 
   async function carregarHistorico(alvo: Atividade | undefined) {
     if (!alvo) {
@@ -201,14 +314,32 @@ export const ApontamentoHorasModal: React.FC<ApontamentoHorasModalProps> = ({
         horas: duracaoCalculada,
         descricao: descricao.trim(),
         tipoApontamento,
-        autorizadoPor: autorizadoPor.trim() || null,
+        autorizadoPor: ehHoraExtra ? autorizadoPor.trim() || null : null,
         justificativa: justificativa.trim() || null,
         comentarioAtividade: comentarioAtividade.trim() || null,
         customStatusId: customStatusId ? Number(customStatusId) : null,
         folderId: atividadeSelecionada.artiaFolderId ?? null,
       };
 
-      if (isDiretoArtia && artiaActivityId) {
+      if (editandoArtiaId) {
+        await api.atualizarApontamentoArtia(editandoArtiaId, {
+          dataApontamento,
+          horaInicio,
+          horaFim,
+          horas: duracaoCalculada,
+          descricao: descricao.trim(),
+          tipoApontamento,
+          autorizadoPor: ehHoraExtra ? autorizadoPor.trim() || null : null,
+          justificativa: justificativa.trim() || null,
+        });
+        const idEditado = editandoArtiaId;
+        cancelarEdicao();
+        await carregarHistorico(atividadeSelecionada);
+        onUpdated?.();
+        setAviso(
+          `Apontamento #${idEditado} atualizado no Artia (${horaInicio}–${horaFim} • ${duracaoCalculada.toFixed(2)}h).`
+        );
+      } else if (isDiretoArtia && artiaActivityId) {
         const res = await api.apontarHorasDiretoArtia(artiaActivityId, payload);
         setDescricao('');
         setComentarioAtividade('');
@@ -404,7 +535,22 @@ export const ApontamentoHorasModal: React.FC<ApontamentoHorasModalProps> = ({
               Nenhuma atividade vinculada ao Artia foi encontrada para o seu registro.
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
+              {editandoArtiaId && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-primary/10 dark:bg-primary/25 border border-primary/35 px-3.5 py-2.5 text-xs text-primary dark:text-inverse-primary">
+                  <span className="font-semibold">
+                    Editando apontamento #{editandoArtiaId} no Artia (fora de Hora Extra o autorizador é salvo vazio).
+                  </span>
+                  <button
+                    type="button"
+                    onClick={cancelarEdicao}
+                    className="px-2.5 py-1 rounded-lg bg-surface-container-lowest dark:bg-[#1d1b20] text-on-surface dark:text-[#e6e0e9] font-semibold hover:opacity-85 transition cursor-pointer"
+                  >
+                    Cancelar edição
+                  </button>
+                </div>
+              )}
+
               {/* Seleção da atividade Artia / FlowSync */}
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -425,8 +571,9 @@ export const ApontamentoHorasModal: React.FC<ApontamentoHorasModalProps> = ({
                 </div>
                 <select
                   value={atividadeId}
+                  disabled={Boolean(editandoArtiaId)}
                   onChange={(e) => setAtividadeId(e.target.value)}
-                  className={inputClass}
+                  className={`${inputClass} disabled:opacity-65`}
                 >
                   {atividadesComArtia.map((atv) => (
                     <option key={atv.id} value={atv.id}>
@@ -522,20 +669,37 @@ export const ApontamentoHorasModal: React.FC<ApontamentoHorasModalProps> = ({
                 </div>
               </div>
 
-              {/* Autorizado por + Justificativa */}
+              {/* Autorizado por (somente Hora Extra) + Justificativa */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="flex items-center gap-1.5 text-xs font-semibold text-on-surface-variant dark:text-[#cbc4d2] mb-1.5">
                     <UserCheck className="h-3.5 w-3.5 text-primary dark:text-inverse-primary" />
-                    Autorizado por
+                    Autorizado por{' '}
+                    <span className="font-normal text-outline">
+                      {ehHoraExtra ? '(Hora Extra)' : '(somente Hora Extra)'}
+                    </span>
                   </label>
-                  {autorizadorOptions.length > 0 ? (
+                  {!ehHoraExtra ? (
+                    <>
+                      <select
+                        value=""
+                        disabled
+                        aria-label="Autorizado por (vazio fora de Hora Extra)"
+                        className={`${inputClass} opacity-65 cursor-not-allowed`}
+                      >
+                        <option value="">— (Vazio — não se aplica)</option>
+                      </select>
+                      <p className="text-[11px] text-outline mt-1">
+                        Apenas Hora Extra pode ter autorizador; será enviada a opção vazia ao Artia.
+                      </p>
+                    </>
+                  ) : autorizadorOptions.length > 0 ? (
                     <select
                       value={autorizadoPor}
                       onChange={(e) => setAutorizadoPor(e.target.value)}
                       className={inputClass}
                     >
-                      <option value="">Selecione quem autorizou (opcional)</option>
+                      <option value="">— (Vazio / Sem autorizador)</option>
                       {autorizadorOptions.map((opt) => (
                         <option key={opt} value={opt}>
                           {opt}
@@ -548,7 +712,7 @@ export const ApontamentoHorasModal: React.FC<ApontamentoHorasModalProps> = ({
                       maxLength={120}
                       value={autorizadoPor}
                       onChange={(e) => setAutorizadoPor(e.target.value)}
-                      placeholder="Nome do responsável pela autorização"
+                      placeholder="Vazio ou nome de quem autorizou a Hora Extra"
                       className={inputClass}
                     />
                   )}
@@ -586,93 +750,109 @@ export const ApontamentoHorasModal: React.FC<ApontamentoHorasModalProps> = ({
                 />
               </div>
 
-              {/* Bloco integrado: Status no Artia + Comentário na atividade */}
-              <div className="rounded-xl border border-outline-variant/40 dark:border-[#494551]/70 bg-surface-container-low/60 dark:bg-[#242229] p-4 space-y-3">
-                <div className="text-xs font-bold text-on-surface dark:text-[#e6e0e9] flex items-center gap-1.5">
-                  <Tag className="h-3.5 w-3.5 text-primary dark:text-inverse-primary" />
-                  Atualização rápida na atividade do Artia (opcional)
-                </div>
-
-                {/* Status da atividade no Artia */}
-                <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2 items-end">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-on-surface-variant dark:text-[#cbc4d2] mb-1">
-                      Alterar status no Artia{' '}
-                      {statusAtualArtiaNome ? `(atual: ${statusAtualArtiaNome})` : '(opcional)'}
-                    </label>
-                    <select
-                      value={customStatusId}
-                      onChange={(e) => setCustomStatusId(e.target.value)}
-                      className={inputClass}
-                    >
-                      <option value="">
-                        {statusAtualArtiaNome
-                          ? `Manter status atual (${statusAtualArtiaNome})`
-                          : 'Manter status atual'}
-                      </option>
-                      {(artiaContexto?.customStatuses ?? []).map((st) => (
-                        <option key={st.id} value={String(st.id)}>
-                          {st.statusName}
-                          {st.closesActivity ? ' (encerra)' : ''}
-                        </option>
-                      ))}
-                    </select>
+              {/* Bloco integrado: Status no Artia + Comentário na atividade (apenas em novo lançamento) */}
+              {!editandoArtiaId && (
+                <div className="rounded-xl border border-outline-variant/40 dark:border-[#494551]/70 bg-surface-container-low/60 dark:bg-[#242229] p-4 space-y-3">
+                  <div className="text-xs font-bold text-on-surface dark:text-[#e6e0e9] flex items-center gap-1.5">
+                    <Tag className="h-3.5 w-3.5 text-primary dark:text-inverse-primary" />
+                    Atualização rápida na atividade do Artia (opcional)
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={updatingStatus || !customStatusId || !artiaActivityId}
-                    onClick={handleAtualizarStatusAvulso}
-                    className="px-3 py-2 rounded-lg text-xs font-semibold bg-surface-container dark:bg-[#2b2930] hover:bg-surface-container-high dark:hover:bg-[#322f35] text-on-surface dark:text-[#e6e0e9] transition cursor-pointer disabled:opacity-45"
-                  >
-                    {updatingStatus ? 'Aplicando...' : 'Aplicar status agora'}
-                  </button>
-                </div>
+                  {/* Status da atividade no Artia */}
+                  <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2 items-end">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-on-surface-variant dark:text-[#cbc4d2] mb-1">
+                        Alterar status no Artia{' '}
+                        {statusAtualArtiaNome ? `(atual: ${statusAtualArtiaNome})` : '(opcional)'}
+                      </label>
+                      <select
+                        value={customStatusId}
+                        onChange={(e) => setCustomStatusId(e.target.value)}
+                        className={inputClass}
+                      >
+                        <option value="">
+                          {statusAtualArtiaNome
+                            ? `Manter status atual (${statusAtualArtiaNome})`
+                            : 'Manter status atual'}
+                        </option>
+                        {(artiaContexto?.customStatuses ?? []).map((st) => (
+                          <option key={st.id} value={String(st.id)}>
+                            {st.statusName}
+                            {st.closesActivity ? ' (encerra)' : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-                {/* Comentário na atividade */}
-                <div className="space-y-1.5">
-                  <label className="flex items-center gap-1.5 text-[11px] font-semibold text-on-surface-variant dark:text-[#cbc4d2]">
-                    <MessageSquare className="h-3.5 w-3.5 text-primary dark:text-inverse-primary" />
-                    Comentário na atividade do Artia (enviado junto ou separadamente)
-                  </label>
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <input
-                      type="text"
-                      maxLength={2000}
-                      value={comentarioAtividade}
-                      onChange={(e) => setComentarioAtividade(e.target.value)}
-                      placeholder="Ex.: Publicado em validação, aguardando retorno do cliente..."
-                      className={inputClass}
-                    />
                     <button
                       type="button"
-                      disabled={
-                        sendingComment || !comentarioAtividade.trim() || !artiaActivityId
-                      }
-                      onClick={handleEnviarComentarioAvulso}
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-surface-container dark:bg-[#2b2930] hover:bg-surface-container-high dark:hover:bg-[#322f35] text-on-surface dark:text-[#e6e0e9] shrink-0 transition cursor-pointer disabled:opacity-45"
+                      disabled={updatingStatus || !customStatusId || !artiaActivityId}
+                      onClick={handleAtualizarStatusAvulso}
+                      className="px-3 py-2 rounded-lg text-xs font-semibold bg-surface-container dark:bg-[#2b2930] hover:bg-surface-container-high dark:hover:bg-[#322f35] text-on-surface dark:text-[#e6e0e9] transition cursor-pointer disabled:opacity-45"
                     >
-                      <Send className="h-3.5 w-3.5" />
-                      {sendingComment ? 'Enviando...' : 'Só comentar'}
+                      {updatingStatus ? 'Aplicando...' : 'Aplicar status agora'}
                     </button>
                   </div>
+
+                  {/* Comentário na atividade */}
+                  <div className="space-y-1.5">
+                    <label className="flex items-center gap-1.5 text-[11px] font-semibold text-on-surface-variant dark:text-[#cbc4d2]">
+                      <MessageSquare className="h-3.5 w-3.5 text-primary dark:text-inverse-primary" />
+                      Comentário na atividade do Artia (enviado junto ou separadamente)
+                    </label>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        maxLength={2000}
+                        value={comentarioAtividade}
+                        onChange={(e) => setComentarioAtividade(e.target.value)}
+                        placeholder="Ex.: Publicado em validação, aguardando retorno do cliente..."
+                        className={inputClass}
+                      />
+                      <button
+                        type="button"
+                        disabled={
+                          sendingComment || !comentarioAtividade.trim() || !artiaActivityId
+                        }
+                        onClick={handleEnviarComentarioAvulso}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-surface-container dark:bg-[#2b2930] hover:bg-surface-container-high dark:hover:bg-[#322f35] text-on-surface dark:text-[#e6e0e9] shrink-0 transition cursor-pointer disabled:opacity-45"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        {sendingComment ? 'Enviando...' : 'Só comentar'}
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-4 py-2 rounded-lg text-xs font-medium bg-surface-container dark:bg-[#2b2930] text-on-surface dark:text-[#e6e0e9] hover:opacity-90 transition cursor-pointer"
-                >
-                  Fechar
-                </button>
+                {editandoArtiaId ? (
+                  <button
+                    type="button"
+                    onClick={cancelarEdicao}
+                    className="px-4 py-2 rounded-lg text-xs font-medium bg-surface-container dark:bg-[#2b2930] text-on-surface dark:text-[#e6e0e9] hover:opacity-90 transition cursor-pointer"
+                  >
+                    Cancelar edição
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="px-4 py-2 rounded-lg text-xs font-medium bg-surface-container dark:bg-[#2b2930] text-on-surface dark:text-[#e6e0e9] hover:opacity-90 transition cursor-pointer"
+                  >
+                    Fechar
+                  </button>
+                )}
                 <button
                   type="submit"
-                  disabled={saving || duracaoCalculada === null}
+                  disabled={saving || duracaoCalculada === null || artiaReadOnly}
                   className="px-5 py-2 rounded-lg bg-primary hover:opacity-90 dark:bg-primary-container text-on-primary text-xs font-semibold transition shadow-sm cursor-pointer disabled:opacity-50"
                 >
-                  {saving ? 'Enviando ao Artia...' : 'Registrar apontamento no Artia'}
+                  {saving
+                    ? 'Salvando no Artia...'
+                    : editandoArtiaId
+                      ? 'Salvar alterações no Artia'
+                      : 'Registrar apontamento no Artia'}
                 </button>
               </div>
             </form>
@@ -775,6 +955,75 @@ export const ApontamentoHorasModal: React.FC<ApontamentoHorasModalProps> = ({
                             Reenviar
                           </button>
                         )}
+
+                        {ap.artiaTimeEntryId && !artiaReadOnly && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              iniciarEdicaoArtia({
+                                artiaTimeEntryId: ap.artiaTimeEntryId!,
+                                dateAt: ap.dataApontamento,
+                                startTime: ap.horaInicio ?? null,
+                                endTime: ap.horaFim ?? null,
+                                duration: ap.horas,
+                                observation: ap.descricao,
+                                tipoApontamento: ap.tipoApontamento,
+                                autorizadoPor: ap.autorizadoPor,
+                                justificativa: ap.justificativa,
+                              })
+                            }
+                            title="Editar apontamento"
+                            className="p-1.5 rounded-lg text-on-surface-variant dark:text-[#cbc4d2] hover:text-primary dark:hover:text-inverse-primary hover:bg-surface-container dark:hover:bg-[#2b2930] transition cursor-pointer"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+
+                        {(!ap.artiaTimeEntryId || !artiaReadOnly) &&
+                          (confirmandoExclusaoKey ===
+                          (ap.artiaTimeEntryId ? `artia:${ap.artiaTimeEntryId}` : `local:${ap.id}`) ? (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={
+                                  deletingKey ===
+                                  (ap.artiaTimeEntryId
+                                    ? `artia:${ap.artiaTimeEntryId}`
+                                    : `local:${ap.id}`)
+                                }
+                                onClick={() =>
+                                  ap.artiaTimeEntryId
+                                    ? handleExcluirArtia(ap.artiaTimeEntryId)
+                                    : handleExcluirLocal(ap.id)
+                                }
+                                className="px-2 py-1 rounded-lg bg-error text-on-error text-[10px] font-bold hover:opacity-90 transition cursor-pointer disabled:opacity-50"
+                              >
+                                Confirmar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmandoExclusaoKey(null)}
+                                className="px-2 py-1 rounded-lg bg-surface-container dark:bg-[#2b2930] text-[10px] font-semibold text-on-surface dark:text-[#e6e0e9] cursor-pointer"
+                              >
+                                Cancelar
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setConfirmandoExclusaoKey(
+                                  ap.artiaTimeEntryId
+                                    ? `artia:${ap.artiaTimeEntryId}`
+                                    : `local:${ap.id}`
+                                )
+                              }
+                              title="Apagar apontamento"
+                              className="p-1.5 rounded-lg text-on-surface-variant dark:text-[#cbc4d2] hover:text-error hover:bg-surface-container dark:hover:bg-[#2b2930] transition cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          ))}
                       </div>
                     </div>
                   ))}
@@ -784,46 +1033,129 @@ export const ApontamentoHorasModal: React.FC<ApontamentoHorasModalProps> = ({
                       (ae) =>
                         !apontamentosLocais.some((loc) => loc.artiaTimeEntryId === ae.id)
                     )
-                    .map((ae) => (
-                      <div
-                        key={`artia-${ae.id}`}
-                        className="rounded-xl bg-surface-container-low/70 dark:bg-[#211f26]/70 border border-outline-variant/30 dark:border-[#494551]/60 p-3 flex flex-wrap items-center justify-between gap-3"
-                      >
-                        <div className="space-y-0.5 min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2 text-xs">
-                            <span className="font-bold text-primary dark:text-inverse-primary">
-                              {ae.duration.toFixed(2)}h
-                            </span>
-                            {ae.startTime && (
-                              <span className="font-mono text-[11px] text-outline">
-                                ({ae.startTime}
-                                {ae.endTime ? `–${ae.endTime}` : ''})
+                    .map((ae) => {
+                      const delKey = `artia:${ae.id}`;
+                      const autIndevido = Boolean(
+                        ae.autorizadoPor && !/extra/i.test(ae.tipoApontamento ?? '')
+                      );
+                      return (
+                        <div
+                          key={`artia-${ae.id}`}
+                          className={`rounded-xl bg-surface-container-low/70 dark:bg-[#211f26]/70 border p-3 flex flex-wrap items-center justify-between gap-3 ${
+                            editandoArtiaId === ae.id
+                              ? 'border-primary dark:border-inverse-primary ring-1 ring-primary/30'
+                              : 'border-outline-variant/30 dark:border-[#494551]/60'
+                          }`}
+                        >
+                          <div className="space-y-0.5 min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2 text-xs">
+                              <span className="font-bold text-primary dark:text-inverse-primary">
+                                {ae.duration.toFixed(2)}h
                               </span>
-                            )}
-                            <span className="text-outline">•</span>
-                            <span className="font-medium text-on-surface dark:text-[#e6e0e9]">
-                              {ae.dateAt}
-                            </span>
-                            {ae.registeredByName && (
-                              <>
-                                <span className="text-outline">•</span>
-                                <span className="text-on-surface-variant dark:text-[#cbc4d2]">
-                                  {ae.registeredByName}
+                              {ae.startTime && (
+                                <span className="font-mono text-[11px] text-outline">
+                                  ({ae.startTime}
+                                  {ae.endTime ? `–${ae.endTime}` : ''})
                                 </span>
+                              )}
+                              <span className="text-outline">•</span>
+                              <span className="font-medium text-on-surface dark:text-[#e6e0e9]">
+                                {ae.dateAt}
+                              </span>
+                              {ae.registeredByName && (
+                                <>
+                                  <span className="text-outline">•</span>
+                                  <span className="text-on-surface-variant dark:text-[#cbc4d2]">
+                                    {ae.registeredByName}
+                                  </span>
+                                </>
+                              )}
+                              {ae.tipoApontamento && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-container dark:bg-[#2b2930] text-on-surface-variant dark:text-[#cbc4d2]">
+                                  {ae.tipoApontamento}
+                                </span>
+                              )}
+                              {ae.autorizadoPor && (
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                    autIndevido
+                                      ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300'
+                                      : 'text-outline'
+                                  }`}
+                                >
+                                  Aut.: {ae.autorizadoPor}
+                                </span>
+                              )}
+                            </div>
+                            {ae.observation && (
+                              <p className="text-xs text-on-surface-variant dark:text-[#cbc4d2]">
+                                {ae.observation}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+                              ARTIA
+                            </span>
+
+                            {!artiaReadOnly && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    iniciarEdicaoArtia({
+                                      artiaTimeEntryId: ae.id,
+                                      dateAt: ae.dateAt,
+                                      startTime: ae.startTime,
+                                      endTime: ae.endTime,
+                                      duration: ae.duration,
+                                      observation: ae.observation,
+                                      tipoApontamento: ae.tipoApontamento,
+                                      autorizadoPor: ae.autorizadoPor,
+                                      justificativa: ae.justificativa,
+                                    })
+                                  }
+                                  title="Editar apontamento no Artia"
+                                  className="p-1.5 rounded-lg text-on-surface-variant dark:text-[#cbc4d2] hover:text-primary dark:hover:text-inverse-primary hover:bg-surface-container dark:hover:bg-[#2b2930] transition cursor-pointer"
+                                >
+                                  <Edit3 className="h-3.5 w-3.5" />
+                                </button>
+
+                                {confirmandoExclusaoKey === delKey ? (
+                                  <div className="inline-flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      disabled={deletingKey === delKey}
+                                      onClick={() => handleExcluirArtia(ae.id)}
+                                      className="px-2 py-1 rounded-lg bg-error text-on-error text-[10px] font-bold hover:opacity-90 transition cursor-pointer disabled:opacity-50"
+                                    >
+                                      {deletingKey === delKey ? '...' : 'Confirmar'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmandoExclusaoKey(null)}
+                                      className="px-2 py-1 rounded-lg bg-surface-container dark:bg-[#2b2930] text-[10px] font-semibold text-on-surface dark:text-[#e6e0e9] cursor-pointer"
+                                    >
+                                      Cancelar
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmandoExclusaoKey(delKey)}
+                                    title="Apagar apontamento do Artia"
+                                    className="p-1.5 rounded-lg text-on-surface-variant dark:text-[#cbc4d2] hover:text-error hover:bg-surface-container dark:hover:bg-[#2b2930] transition cursor-pointer"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
                               </>
                             )}
                           </div>
-                          {ae.observation && (
-                            <p className="text-xs text-on-surface-variant dark:text-[#cbc4d2]">
-                              {ae.observation}
-                            </p>
-                          )}
                         </div>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
-                          ARTIA
-                        </span>
-                      </div>
-                    ))}
+                      );
+                    })}
                 </div>
               )}
             </div>

@@ -6,6 +6,7 @@ import {
   ArtiaPendingActivity,
   ArtiaSprintHoursResult,
   ArtiaTeamListResult,
+  ArtiaTimeEntriesPageResult,
   Atividade,
   AtividadeLog,
   Usuario,
@@ -128,6 +129,12 @@ export const api = {
       method: 'POST',
     }),
 
+  apagarApontamentoLocal: (atividadeId: string, apontamentoId: string) =>
+    request<{ sucesso: boolean; deletedId: string }>(
+      `/api/atividades/${atividadeId}/apontamentos/${apontamentoId}`,
+      { method: 'DELETE' }
+    ),
+
   listarAtividades: (filters: Record<string, string> = {}) => {
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(filters)) {
@@ -184,6 +191,45 @@ export const api = {
     const qs = busca.trim() ? `?busca=${encodeURIComponent(busca.trim())}` : '';
     return request<{ pastas: ArtiaFolderSummary[] }>(`/api/artia/pastas${qs}`);
   },
+
+  listarApontamentosContaArtia: (
+    filters: {
+      page?: number;
+      dataInicio?: string;
+      dataFim?: string;
+      activityId?: string;
+      usuarioId?: string;
+    } = {}
+  ) => {
+    const params = new URLSearchParams();
+    if (filters.page && filters.page > 1) params.set('page', String(filters.page));
+    if (filters.dataInicio) params.set('dataInicio', filters.dataInicio);
+    if (filters.dataFim) params.set('dataFim', filters.dataFim);
+    if (filters.activityId) params.set('activityId', filters.activityId);
+    if (filters.usuarioId) params.set('usuarioId', filters.usuarioId);
+    const qs = params.toString();
+    return request<ArtiaTimeEntriesPageResult>(
+      `/api/artia/apontamentos${qs ? `?${qs}` : ''}`
+    );
+  },
+
+  atualizarApontamentoArtia: (
+    timeEntryId: string,
+    payload: ApontamentoPayload
+  ) =>
+    request<{ sucesso: boolean; apontamento: ArtiaLiveTimeEntry }>(
+      `/api/artia/apontamentos/${encodeURIComponent(timeEntryId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  apagarApontamentoArtia: (timeEntryId: string) =>
+    request<{ sucesso: boolean; deletedId: string }>(
+      `/api/artia/apontamentos/${encodeURIComponent(timeEntryId)}`,
+      { method: 'DELETE' }
+    ),
 
   listarApontamentosArtia: (artiaActivityId: string) =>
     request<{ apontamentos: ArtiaLiveTimeEntry[] }>(

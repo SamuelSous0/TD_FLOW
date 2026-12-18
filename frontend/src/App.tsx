@@ -43,6 +43,7 @@ import { UserAvatar } from './components/UserAvatar';
 import { ProfilePhotoModal } from './components/ProfilePhotoModal';
 import { ApontamentoHorasModal } from './components/ApontamentoHorasModal';
 import { ImportArtiaModal } from './components/ImportArtiaModal';
+import { MeusApontamentosPanel } from './components/MeusApontamentosPanel';
 import { SprintHorasPanel } from './components/SprintHorasPanel';
 import {
   ATIVIDADES_GRID_COLS,
@@ -140,7 +141,8 @@ export function App() {
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [authView, setAuthView] = useState<'login' | 'register'>('login');
 
-  const [aba, setAba] = useState<'atividades' | 'sprints' | 'logs'>('atividades');
+  const [aba, setAba] = useState<'atividades' | 'apontamentos' | 'sprints' | 'logs'>('atividades');
+  const [realtimeVersion, setRealtimeVersion] = useState(0);
   const [atividades, setAtividades] = useState<Atividade[]>([]);
   const [equipe, setEquipe] = useState<Usuario[]>([]);
   const [artiaEquipe, setArtiaEquipe] = useState<ArtiaTeamMember[]>([]);
@@ -401,8 +403,14 @@ export function App() {
     es.onopen = () => setRealtimeOnline(true);
     es.onerror = () => setRealtimeOnline(false);
     es.addEventListener('atividade_atualizada', () => scheduleRefresh(false));
-    es.addEventListener('apontamento_criado', () => scheduleRefresh(true));
-    es.addEventListener('artia_atualizado', () => scheduleRefresh(true));
+    es.addEventListener('apontamento_criado', () => {
+      scheduleRefresh(true);
+      setRealtimeVersion((v) => v + 1);
+    });
+    es.addEventListener('artia_atualizado', () => {
+      scheduleRefresh(true);
+      setRealtimeVersion((v) => v + 1);
+    });
 
     const handleFocus = () => {
       if (document.visibilityState === 'visible') {
@@ -947,6 +955,23 @@ export function App() {
               >
                 <Download className="h-4 w-4 shrink-0 text-primary dark:text-inverse-primary" />
                 <span className="hidden xl:inline">Importar Artia</span>
+              </button>
+            )}
+
+            {!panelReadOnly && (
+              <button
+                onClick={() =>
+                  setAba(aba === 'apontamentos' ? 'atividades' : 'apontamentos')
+                }
+                title="Listar, editar e apagar apontamentos de horas no Artia"
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 px-2.5 xl:px-3 py-2 rounded-lg text-xs font-medium transition cursor-pointer ${
+                  aba === 'apontamentos'
+                    ? 'bg-secondary-container dark:bg-primary/35 text-on-secondary-container dark:text-inverse-primary font-bold'
+                    : 'bg-surface-container dark:bg-[#2b2930] text-on-surface dark:text-[#e6e0e9] hover:bg-surface-container-high dark:hover:bg-[#322f35]'
+                }`}
+              >
+                <ClipboardList className="h-4 w-4 shrink-0 text-primary dark:text-inverse-primary" />
+                <span className="hidden xl:inline">Meus Apontamentos</span>
               </button>
             )}
 
@@ -1544,6 +1569,23 @@ export function App() {
               )}
             </div>
           </>
+        ) : aba === 'apontamentos' ? (
+          !panelReadOnly && (
+            <MeusApontamentosPanel
+              usuarioAtual={usuario}
+              equipe={equipe}
+              artiaContexto={artiaContexto}
+              realtimeVersion={realtimeVersion}
+              onOpenNovoApontamento={() => {
+                setAtividadeHorasAlvo(null);
+                setModalHorasAberto(true);
+              }}
+              onMutated={() => {
+                carregarAtividades(true);
+                carregarArtia(true);
+              }}
+            />
+          )
         ) : aba === 'sprints' ? (
           isTechLead && <SprintHorasPanel />
         ) : (
@@ -1564,6 +1606,7 @@ export function App() {
           equipe={equipe}
           artiaReadOnly={artiaContexto?.readOnly ?? true}
           artiaCustomStatuses={artiaContexto?.customStatuses}
+          glpiWebUrl={artiaContexto?.glpiWebUrl ?? null}
           onClose={() => {
             setModalAberto(false);
             setAtividadeEditando(null);
@@ -1598,6 +1641,7 @@ export function App() {
           onUpdated={() => {
             carregarAtividades(true);
             carregarArtia(true);
+            setRealtimeVersion((v) => v + 1);
           }}
           onClose={() => {
             setModalHorasAberto(false);

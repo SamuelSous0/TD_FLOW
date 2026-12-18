@@ -121,6 +121,7 @@ export interface ArtiaCustomStatusDef {
 export interface ArtiaContextResult {
   accountId: number;
   readOnly: boolean;
+  glpiWebUrl?: string | null;
   artiaUser: ArtiaUserMatch | null;
   customStatuses: ArtiaCustomStatusDef[];
   timeEntryFields: ArtiaCustomFieldDef[];
@@ -136,13 +137,27 @@ export interface ArtiaFolderSummary {
 export interface ArtiaLiveTimeEntry {
   id: string;
   activityId: number;
+  activityTitle?: string | null;
+  linkArtia?: string | null;
+  userId?: number | null;
   dateAt: string;
   startTime: string | null;
   endTime: string | null;
   duration: number;
   observation: string;
   registeredByName: string | null;
+  tipoApontamento?: string | null;
+  autorizadoPor?: string | null;
+  justificativa?: string | null;
   status: string | null;
+}
+
+export interface ArtiaTimeEntriesPageResult {
+  apontamentos: ArtiaLiveTimeEntry[];
+  totalCount: number;
+  page: number;
+  totalPages: number;
+  totalHorasPagina: number;
 }
 
 export interface ArtiaPendingActivity {

@@ -10,6 +10,7 @@ process.env.JWT_SECRET = 'segredo-de-teste-com-mais-de-32-caracteres-123456';
 process.env.NODE_ENV = 'test';
 process.env.TRUST_PROXY = '0';
 process.env.ARTIA_ACCOUNT_ID = '123';
+process.env.GLPI_WEB_URL = 'https://glpi.exemplo.local';
 process.env.SMTP_HOST = '';
 // Os testes do modo somente leitura ligam a trava só durante o próprio teste (env.ARTIA_READ_ONLY)
 process.env.ARTIA_READ_ONLY = 'false';
@@ -134,7 +135,34 @@ before(async () => {
       }),
     },
     apontamentoHoras: {
-      findFirst: registra('apontamentoHoras.findFirst', () => ({ id: 'a', artiaSyncStatus: 'ERRO' })),
+      findFirst: registra('apontamentoHoras.findFirst', ({ where }) => {
+        if (where?.id === '99999999-9999-4999-8999-999999999999') {
+          return {
+            id: '99999999-9999-4999-8999-999999999999',
+            atividadeId: ATIVIDADE_ALOCADA_COLAB,
+            usuarioId: LEAD.id,
+            artiaTimeEntryId: null,
+            artiaSyncStatus: 'ERRO',
+            horas: 1,
+            dataApontamento: new Date('2026-12-18T12:00:00.000Z'),
+            descricao: 'Do líder',
+          };
+        }
+        if (where?.id === 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') {
+          return {
+            id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            atividadeId: ATIVIDADE_ALOCADA_COLAB,
+            usuarioId: OUTRO.id,
+            artiaTimeEntryId: '55555',
+            artiaSyncStatus: 'SINCRONIZADO',
+            horas: 1,
+            dataApontamento: new Date('2026-12-18T12:00:00.000Z'),
+            descricao: 'Já sincronizado',
+          };
+        }
+        return { id: 'a', artiaSyncStatus: 'ERRO' };
+      }),
+      findMany: registra('apontamentoHoras.findMany', () => []),
       create: registra('apontamentoHoras.create', () => ({ id: 'novo' })),
       updateMany: registra('apontamentoHoras.updateMany', () => ({ count: proximoUpdateManyCount })),
     },
@@ -365,19 +393,54 @@ test('calcularDuracaoHorario e apontamentoPayloadSchema validam hora início/fim
   assert.equal(calcularDuracaoHorario('14:00', '13:00'), null);
   assert.equal(calcularDuracaoHorario('25:00', '26:00'), null);
 
-  const ok = apontamentoPayloadSchema.safeParse({
+  const okNormal = apontamentoPayloadSchema.safeParse({
     dataApontamento: '2026-12-17',
     horaInicio: '08:30',
     horaFim: '11:00',
     descricao: 'Desenvolvimento do módulo de apontamentos',
     tipoApontamento: 'Período de Trabalho',
+    autorizadoPor: null,
+  });
+  assert.equal(okNormal.success, true);
+  if (okNormal.success) {
+    assert.equal(okNormal.data.horas, 2.5);
+    assert.equal(okNormal.data.autorizadoPor, null);
+  }
+
+  const okExtra = apontamentoPayloadSchema.safeParse({
+    dataApontamento: '2026-12-17',
+    horaInicio: '18:00',
+    horaFim: '20:00',
+    descricao: 'Deploy após expediente',
+    tipoApontamento: 'Hora Extra',
     autorizadoPor: 'Gestor Alpha',
   });
-  assert.equal(ok.success, true);
-  if (ok.success) {
-    assert.equal(ok.data.horas, 2.5);
-    assert.equal(ok.data.autorizadoPor, 'Gestor Alpha');
+  assert.equal(okExtra.success, true);
+  if (okExtra.success) {
+    assert.equal(okExtra.data.horas, 2);
+    assert.equal(okExtra.data.autorizadoPor, 'Gestor Alpha');
   }
+
+  // Autorizador não pode ser informado em Período de Trabalho ou Ausência
+  const bloqueadoNormal = apontamentoPayloadSchema.safeParse({
+    dataApontamento: '2026-12-17',
+    horaInicio: '08:30',
+    horaFim: '11:00',
+    descricao: 'Período normal com autorizador indevido',
+    tipoApontamento: 'Período de Trabalho',
+    autorizadoPor: 'Gestor Alpha',
+  });
+  assert.equal(bloqueadoNormal.success, false);
+
+  const bloqueadoAusencia = apontamentoPayloadSchema.safeParse({
+    dataApontamento: '2026-12-17',
+    horaInicio: '08:30',
+    horaFim: '11:00',
+    descricao: 'Ausência com autorizador indevido',
+    tipoApontamento: 'Ausência',
+    autorizadoPor: 'Gestor Alpha',
+  });
+  assert.equal(bloqueadoAusencia.success, false);
 
   const inv = apontamentoPayloadSchema.safeParse({
     dataApontamento: '2026-12-17',
@@ -388,7 +451,7 @@ test('calcularDuracaoHorario e apontamentoPayloadSchema validam hora início/fim
   assert.equal(inv.success, false);
 });
 
-test('montarCamposPersonalizadosApontamento valida opções do Artia e define kindOfHours', async () => {
+test('montarCamposPersonalizadosApontamento exige Hora Extra para autorizador e envia vazio explicito nos demais', async () => {
   const { montarCamposPersonalizadosApontamento } = await import('../src/services/artia.service');
   const fields = [
     {
@@ -420,6 +483,26 @@ test('montarCamposPersonalizadosApontamento valida opções do Artia e define ki
     },
   ];
 
+  const normal = montarCamposPersonalizadosApontamento(fields, {
+    tipoApontamento: 'Período de Trabalho',
+    autorizadoPor: null,
+  });
+  assert.equal(normal.kindOfHours, 'normal');
+  assert.deepEqual(normal.customFields, [
+    { hashField: 'hash-tipo', value: 'Período de Trabalho' },
+    { hashField: 'hash-aut', value: '' },
+  ]);
+
+  const extraSemAut = montarCamposPersonalizadosApontamento(fields, {
+    tipoApontamento: 'Hora Extra',
+    autorizadoPor: null,
+  });
+  assert.equal(extraSemAut.kindOfHours, 'extra');
+  assert.deepEqual(extraSemAut.customFields, [
+    { hashField: 'hash-tipo', value: 'Hora Extra' },
+    { hashField: 'hash-aut', value: '' },
+  ]);
+
   const extra = montarCamposPersonalizadosApontamento(fields, {
     tipoApontamento: 'Hora Extra',
     autorizadoPor: 'Gestor Alpha',
@@ -428,10 +511,18 @@ test('montarCamposPersonalizadosApontamento valida opções do Artia e define ki
   assert.equal(extra.kindOfHours, 'extra');
   assert.equal(extra.customFields.length, 3);
   assert.deepEqual(extra.customFields[0], { hashField: 'hash-tipo', value: 'Hora Extra' });
+  assert.deepEqual(extra.customFields[1], { hashField: 'hash-aut', value: 'Gestor Alpha' });
 
   assert.throws(() =>
     montarCamposPersonalizadosApontamento(fields, {
       tipoApontamento: 'Período de Trabalho',
+      autorizadoPor: 'Gestor Alpha',
+    })
+  );
+
+  assert.throws(() =>
+    montarCamposPersonalizadosApontamento(fields, {
+      tipoApontamento: 'Hora Extra',
       autorizadoPor: 'Pessoa Inexistente',
     })
   );
@@ -758,4 +849,267 @@ test('mapArtiaStatusToLocal e encontrarStatusArtiaParaLocal mapeiam status bidir
   assert.equal(encontrarStatusArtiaParaLocal(statuses, 'PROCESSO_VALIDACAO')?.id, 3);
   assert.equal(encontrarStatusArtiaParaLocal(statuses, 'ESPERA')?.id, 1);
   assert.equal(encontrarStatusArtiaParaLocal(statuses, 'CONCLUIDO')?.id, 4);
+});
+
+test('resolverNomeAutorApontamentoArtia usa userId real e nunca exibe conta de serviço (registeredBy)', async () => {
+  const { resolverNomeAutorApontamentoArtia } = await import('../src/services/artia.service');
+  const userMap = new Map<number, string>([[300, 'Colaborador Real']]);
+
+  assert.equal(
+    resolverNomeAutorApontamentoArtia(
+      { userId: 300, registeredBy: { name: 'Conta Servico API' } },
+      userMap
+    ),
+    'Colaborador Real'
+  );
+  assert.equal(
+    resolverNomeAutorApontamentoArtia(
+      { userId: 999, registeredBy: { name: 'Conta Servico API' } },
+      userMap
+    ),
+    null
+  );
+  assert.equal(
+    resolverNomeAutorApontamentoArtia(
+      { userId: null, registeredBy: { name: 'Fallback Legado' } },
+      userMap
+    ),
+    'Fallback Legado'
+  );
+});
+
+test('GET /api/atividades/:id/apontamentos isola lançamentos do COLABORADOR mas libera visão geral ao TECH_LEAD', async () => {
+  chamadas['apontamentoHoras.findMany'] = [];
+  const rColab = await fetch(
+    `${base}/api/atividades/${ATIVIDADE_ALOCADA_COLAB}/apontamentos`,
+    comoUsuario(OUTRO)
+  );
+  assert.equal(rColab.status, 200);
+  const whereColab = (chamadas['apontamentoHoras.findMany'][0] as { where: Record<string, unknown> })
+    .where;
+  assert.equal(whereColab.usuarioId, OUTRO.id);
+
+  chamadas['apontamentoHoras.findMany'] = [];
+  const rLead = await fetch(
+    `${base}/api/atividades/${ATIVIDADE_ALOCADA_COLAB}/apontamentos`,
+    comoUsuario(LEAD)
+  );
+  assert.equal(rLead.status, 200);
+  const whereLead = (chamadas['apontamentoHoras.findMany'][0] as { where: Record<string, unknown> })
+    .where;
+  assert.equal(whereLead.usuarioId, undefined);
+});
+
+test('glpiTicketId gera link https:// seguro automaticamente e bloqueia injeções/IDs inválidos', async () => {
+  const { buildGlpiTicketUrl } = await import('../src/services/glpi.service');
+  assert.equal(
+    buildGlpiTicketUrl('9156', 'https://glpi.exemplo.local/'),
+    'https://glpi.exemplo.local/front/ticket.form.php?id=9156'
+  );
+  assert.equal(buildGlpiTicketUrl('9156', 'http://glpi.inseguro.local'), null);
+  assert.equal(buildGlpiTicketUrl('9156&evil=1', 'https://glpi.exemplo.local'), null);
+  assert.equal(buildGlpiTicketUrl('../admin', 'https://glpi.exemplo.local'), null);
+
+  assert.equal(
+    validar({ titulo: 'Chamado válido', tipo: 'CONTATO_GLPI', glpiTicketId: '9156' }).success,
+    true
+  );
+  assert.equal(
+    validar({ titulo: 'Injeção query', tipo: 'CONTATO_GLPI', glpiTicketId: '9156&redirect=x' }).success,
+    false
+  );
+  assert.equal(
+    validar({ titulo: 'Injeção path', tipo: 'CONTATO_GLPI', glpiTicketId: '../123' }).success,
+    false
+  );
+
+  chamadas['atividade.create'] = [];
+  const res = await fetch(
+    `${base}/api/atividades`,
+    comoUsuario(OUTRO, {
+      method: 'POST',
+      body: JSON.stringify({
+        titulo: 'Atividade com ID GLPI',
+        tipo: 'CONTATO_GLPI',
+        glpiTicketId: '9156',
+      }),
+    })
+  );
+  assert.equal(res.status, 201);
+  const created = chamadas['atividade.create'][0] as { data: { linkGlpi: string | null } };
+  assert.equal(created.data.linkGlpi, 'https://glpi.exemplo.local/front/ticket.form.php?id=9156');
+});
+
+test('POST /api/artia/atividades/:id/apontamentos devolve 400 ao enviar autorizador fora de Hora Extra', async () => {
+  const res = await fetch(
+    `${base}/api/artia/atividades/999/apontamentos`,
+    comoUsuario(LEAD, {
+      method: 'POST',
+      body: JSON.stringify({
+        dataApontamento: '2026-12-18',
+        horaInicio: '09:00',
+        horaFim: '10:00',
+        descricao: 'Trabalho comum',
+        tipoApontamento: 'Período de Trabalho',
+        autorizadoPor: 'Gestor Alpha',
+      }),
+    })
+  );
+  assert.equal(res.status, 400);
+});
+
+test('conta TV recebe 403 ao listar, editar ou apagar apontamentos no Artia', async () => {
+  const rGet = await fetch(`${base}/api/artia/apontamentos`, comoUsuario(TV));
+  const rPatch = await fetch(
+    `${base}/api/artia/apontamentos/999`,
+    comoUsuario(TV, { method: 'PATCH', body: '{}' })
+  );
+  const rDel = await fetch(
+    `${base}/api/artia/apontamentos/999`,
+    comoUsuario(TV, { method: 'DELETE' })
+  );
+  assert.equal(rGet.status, 403);
+  assert.equal(rPatch.status, 403);
+  assert.equal(rDel.status, 403);
+});
+
+test('GET /api/artia/apontamentos valida período e activityId', async () => {
+  const rMeio = await fetch(
+    `${base}/api/artia/apontamentos?dataInicio=2026-12-01`,
+    comoUsuario(LEAD)
+  );
+  const rInvertido = await fetch(
+    `${base}/api/artia/apontamentos?dataInicio=2026-12-18&dataFim=2026-12-01`,
+    comoUsuario(LEAD)
+  );
+  const rActInv = await fetch(
+    `${base}/api/artia/apontamentos?activityId=abc`,
+    comoUsuario(LEAD)
+  );
+  assert.equal(rMeio.status, 400);
+  assert.equal(rInvertido.status, 400);
+  assert.equal(rActInv.status, 400);
+});
+
+test('ARTIA_READ_ONLY=true bloqueia edição (PATCH) e exclusão (DELETE) de apontamento com 409', async () => {
+  const { env } = await import('../src/config/env');
+  env.ARTIA_READ_ONLY = true;
+  try {
+    const rPatch = await fetch(
+      `${base}/api/artia/apontamentos/999`,
+      comoUsuario(LEAD, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          dataApontamento: '2026-12-18',
+          horaInicio: '09:00',
+          horaFim: '10:00',
+          descricao: 'Tentativa edição read-only',
+          tipoApontamento: 'Período de Trabalho',
+        }),
+      })
+    );
+    const rDel = await fetch(
+      `${base}/api/artia/apontamentos/999`,
+      comoUsuario(LEAD, { method: 'DELETE' })
+    );
+    assert.equal(rPatch.status, 409);
+    assert.equal(rDel.status, 409);
+  } finally {
+    env.ARTIA_READ_ONLY = false;
+  }
+});
+
+test('PATCH e DELETE /api/artia/apontamentos/:id bloqueiam COLABORADOR em modo fail-closed e validam autorizador', async () => {
+  const rAutInvalido = await fetch(
+    `${base}/api/artia/apontamentos/999`,
+    comoUsuario(LEAD, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        dataApontamento: '2026-12-18',
+        horaInicio: '09:00',
+        horaFim: '10:00',
+        descricao: 'Edição com autorizador indevido',
+        tipoApontamento: 'Período de Trabalho',
+        autorizadoPor: 'Gestor Alpha',
+      }),
+    })
+  );
+  assert.equal(rAutInvalido.status, 400);
+
+  const rColabPatch = await fetch(
+    `${base}/api/artia/apontamentos/999`,
+    comoUsuario(OUTRO, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        dataApontamento: '2026-12-18',
+        horaInicio: '09:00',
+        horaFim: '10:00',
+        descricao: 'Edição sem confirmação Artia',
+        tipoApontamento: 'Período de Trabalho',
+      }),
+    })
+  );
+  const rColabDel = await fetch(
+    `${base}/api/artia/apontamentos/999`,
+    comoUsuario(OUTRO, { method: 'DELETE' })
+  );
+  assert.equal(rColabPatch.status, 403);
+  assert.equal(rColabDel.status, 403);
+});
+
+test('montarCamposPersonalizadosApontamento com incluirJustificativaVazia limpa Autorizado_por e Justificativa na edição', async () => {
+  const { montarCamposPersonalizadosApontamento } = await import('../src/services/artia.service');
+  const fields = [
+    {
+      id: '1001',
+      hash: 'hash-tipo',
+      tableLabel: 'Tipo de Apontamento',
+      format: 'SELECT',
+      required: true,
+      multiple: false,
+      options: ['Período de Trabalho', 'Hora Extra', 'Ausência'],
+    },
+    {
+      id: '1002',
+      hash: 'hash-aut',
+      tableLabel: 'Autorizado_por',
+      format: 'SELECT',
+      required: false,
+      multiple: false,
+      options: ['Gestor Alpha'],
+    },
+    {
+      id: '1003',
+      hash: 'hash-just',
+      tableLabel: 'Justificativa',
+      format: 'STRING',
+      required: false,
+      multiple: false,
+      options: null,
+    },
+  ];
+  const res = montarCamposPersonalizadosApontamento(fields, {
+    tipoApontamento: 'Período de Trabalho',
+    autorizadoPor: null,
+    justificativa: null,
+    incluirJustificativaVazia: true,
+  });
+  assert.deepEqual(res.customFields, [
+    { hashField: 'hash-tipo', value: 'Período de Trabalho' },
+    { hashField: 'hash-aut', value: '' },
+    { hashField: 'hash-just', value: '' },
+  ]);
+});
+
+test('DELETE /api/atividades/:id/apontamentos/:apontamentoId bloqueia apagar lançamento de terceiro (403) ou já sincronizado (409)', async () => {
+  const rOutro = await fetch(
+    `${base}/api/atividades/${ATIVIDADE_ALOCADA_COLAB}/apontamentos/99999999-9999-4999-8999-999999999999`,
+    comoUsuario(OUTRO, { method: 'DELETE' })
+  );
+  const rSync = await fetch(
+    `${base}/api/atividades/${ATIVIDADE_ALOCADA_COLAB}/apontamentos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`,
+    comoUsuario(OUTRO, { method: 'DELETE' })
+  );
+  assert.equal(rOutro.status, 403);
+  assert.equal(rSync.status, 409);
 });

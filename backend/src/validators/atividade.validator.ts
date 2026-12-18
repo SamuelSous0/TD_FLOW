@@ -6,6 +6,7 @@ import {
   TipoAtividade,
 } from '@prisma/client';
 import { env } from '../config/env';
+import { buildGlpiTicketUrl } from '../services/glpi.service';
 
 const HHMM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -99,12 +100,22 @@ export const apontamentoPayloadSchema = z
         message: 'Informe hora de início/fim ou a quantidade de horas.',
       });
     }
+
+    const ehHoraExtra = /extra/i.test(data.tipoApontamento);
+    if (!ehHoraExtra && data.autorizadoPor) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['autorizadoPor'],
+        message: 'Autorizador só deve ser informado para apontamentos de Hora Extra.',
+      });
+    }
   })
   .transform((data) => {
     const horasCalculadas =
       data.horaInicio && data.horaFim
         ? (calcularDuracaoHorario(data.horaInicio, data.horaFim) as number)
         : (data.horas as number);
+    const ehHoraExtra = /extra/i.test(data.tipoApontamento);
     return {
       dataApontamento: data.dataApontamento,
       horaInicio: data.horaInicio ?? null,
@@ -112,7 +123,7 @@ export const apontamentoPayloadSchema = z
       horas: horasCalculadas,
       descricao: data.descricao,
       tipoApontamento: data.tipoApontamento,
-      autorizadoPor: data.autorizadoPor ?? null,
+      autorizadoPor: ehHoraExtra ? data.autorizadoPor ?? null : null,
       justificativa: data.justificativa ?? null,
       comentarioAtividade: data.comentarioAtividade ?? null,
       customStatusId: data.customStatusId ?? null,
@@ -166,6 +177,25 @@ const optionalLinkArtia = optionalHttpsUrl.refine(
   }
 );
 
+const optionalGlpiTicketId = z
+  .union([
+    z
+      .string()
+      .trim()
+      .transform((val) => val.replace(/^#/, '').trim())
+      .refine((val) => val === '' || /^\d{1,10}$/.test(val), {
+        message: 'O ID do chamado GLPI deve conter apenas números (até 10 dígitos).',
+      }),
+    z.number().int().positive().max(9999999999).transform((n) => String(n)),
+    z.null(),
+    z.undefined(),
+  ])
+  .transform((val) => {
+    if (val === null || val === undefined) return null;
+    const str = String(val).trim();
+    return str.length > 0 ? str : null;
+  });
+
 export const baseAtividadeSchema = z.object({
   titulo: z
     .string()
@@ -183,6 +213,7 @@ export const baseAtividadeSchema = z.object({
   ambiente: z.union([z.nativeEnum(Ambiente), z.null(), z.undefined()]).optional(),
   linkArtia: optionalLinkArtia.optional(),
   linkGlpi: optionalHttpsUrl.optional(),
+  glpiTicketId: optionalGlpiTicketId.optional(),
   linkCommit: optionalHttpsUrl.optional(),
   syncArtiaAtualizado: z.boolean().optional().default(false),
   syncGlpiAtualizado: z.boolean().optional().default(false),
@@ -203,6 +234,7 @@ export type ValidatedAtividadeInput = {
   ambiente: Ambiente | null;
   linkArtia: string | null;
   linkGlpi: string | null;
+  glpiTicketId: string | null;
   linkCommit: string | null;
   syncArtiaAtualizado: boolean;
   syncGlpiAtualizado: boolean;
@@ -225,6 +257,23 @@ export function validateAndNormalizeAtividade(
   }
 
   const input = parsed.data;
+  const glpiTicketId = input.glpiTicketId ?? null;
+  let linkGlpiFinal = input.linkGlpi ?? null;
+
+  if (glpiTicketId && !linkGlpiFinal) {
+    const generatedUrl = buildGlpiTicketUrl(glpiTicketId);
+    if (!generatedUrl) {
+      return {
+        success: false,
+        error:
+          'Não foi possível montar o Link do GLPI a partir do ID informado (GLPI_WEB_URL não configurado com https:// no servidor).',
+        fieldErrors: {
+          glpiTicketId: ['GLPI_WEB_URL não configurado com https:// no servidor.'],
+        },
+      };
+    }
+    linkGlpiFinal = generatedUrl;
+  }
 
   // Normalização e regras de negócio por tipo de atividade
   switch (input.tipo) {
@@ -259,7 +308,8 @@ export function validateAndNormalizeAtividade(
           escopo: input.escopo,
           ambiente: input.ambiente,
           linkArtia: input.linkArtia ?? null,
-          linkGlpi: input.linkGlpi ?? null,
+          linkGlpi: linkGlpiFinal,
+          glpiTicketId,
           linkCommit: input.linkCommit ?? null,
           syncArtiaAtualizado: false,
           syncGlpiAtualizado: false,
@@ -287,7 +337,8 @@ export function validateAndNormalizeAtividade(
           escopo: input.escopo,
           ambiente: input.ambiente,
           linkArtia: input.linkArtia ?? null,
-          linkGlpi: input.linkGlpi ?? null,
+          linkGlpi: linkGlpiFinal,
+          glpiTicketId,
           linkCommit: null,
           syncArtiaAtualizado: Boolean(input.syncArtiaAtualizado),
           syncGlpiAtualizado: Boolean(input.syncGlpiAtualizado),
@@ -308,7 +359,8 @@ export function validateAndNormalizeAtividade(
           escopo: input.escopo,
           ambiente: null,
           linkArtia: input.linkArtia ?? null,
-          linkGlpi: input.linkGlpi ?? null,
+          linkGlpi: linkGlpiFinal,
+          glpiTicketId,
           linkCommit: null,
           syncArtiaAtualizado: false,
           syncGlpiAtualizado: false,
@@ -329,7 +381,8 @@ export function validateAndNormalizeAtividade(
           escopo: input.escopo,
           ambiente: null,
           linkArtia: null,
-          linkGlpi: input.linkGlpi ?? null,
+          linkGlpi: linkGlpiFinal,
+          glpiTicketId,
           linkCommit: null,
           syncArtiaAtualizado: false,
           syncGlpiAtualizado: false,

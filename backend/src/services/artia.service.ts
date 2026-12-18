@@ -9,6 +9,7 @@ import { env } from '../config/env';
 import { prisma } from '../lib/prisma';
 import { sanitizeString } from '../lib/sanitize';
 import { registrarLog } from './audit.service';
+import { buildGlpiTicketUrl } from './glpi.service';
 
 export interface ArtiaSyncResult {
   sucesso: boolean;
@@ -75,13 +76,27 @@ export interface ArtiaFolderSummary {
 export interface ArtiaLiveTimeEntry {
   id: string;
   activityId: number;
+  activityTitle?: string | null;
+  linkArtia?: string | null;
+  userId?: number | null;
   dateAt: string;
   startTime: string | null;
   endTime: string | null;
   duration: number;
   observation: string;
   registeredByName: string | null;
+  tipoApontamento?: string | null;
+  autorizadoPor?: string | null;
+  justificativa?: string | null;
   status: string | null;
+}
+
+export interface ArtiaTimeEntriesPageResult {
+  apontamentos: ArtiaLiveTimeEntry[];
+  totalCount: number;
+  page: number;
+  totalPages: number;
+  totalHorasPagina: number;
 }
 
 export interface ArtiaPendingListResult {
@@ -162,6 +177,12 @@ let cachedMetadata: { data: ArtiaMetadataResult; expiresAtMs: number } | null = 
 let inFlightMetadataPromise: Promise<ArtiaMetadataResult> | null = null;
 let cachedFolders: { data: ArtiaFolderSummary[]; expiresAtMs: number } | null = null;
 let inFlightFoldersPromise: Promise<ArtiaFolderSummary[]> | null = null;
+let cachedOrgUsers: { data: ArtiaOrgUser[]; expiresAtMs: number } | null = null;
+let inFlightOrgUsersPromise: Promise<ArtiaOrgUser[]> | null = null;
+const cachedActivityTitles = new Map<
+  number,
+  { title: string; folderId: number | null; expiresAtMs: number }
+>();
 const cachedPendingByUser = new Map<
   string,
   { data: ArtiaPendingListResult; expiresAtMs: number }
@@ -559,22 +580,55 @@ export function encontrarUsuarioArtiaNaLista(
   );
 }
 
-async function listarUsuariosOrganizacaoArtia(): Promise<ArtiaOrgUser[]> {
-  const usersData = await callArtiaGraphQL<{
-    listingOrganizationUsers?: ArtiaOrgUser[];
-  }>(`
-    query ListArtiaOrgUsers {
-      listingOrganizationUsers {
-        id
-        userId
-        name
-        email
-        role
-        suspended
+async function listarUsuariosOrganizacaoArtia(
+  forceRefresh = false
+): Promise<ArtiaOrgUser[]> {
+  const now = Date.now();
+  if (!forceRefresh && cachedOrgUsers && cachedOrgUsers.expiresAtMs > now) {
+    return cachedOrgUsers.data;
+  }
+  if (inFlightOrgUsersPromise) {
+    return inFlightOrgUsersPromise;
+  }
+
+  const runner = (async (): Promise<ArtiaOrgUser[]> => {
+    const usersData = await callArtiaGraphQL<{
+      listingOrganizationUsers?: ArtiaOrgUser[];
+    }>(`
+      query ListArtiaOrgUsers {
+        listingOrganizationUsers {
+          id
+          userId
+          name
+          email
+          role
+          suspended
+        }
       }
-    }
-  `);
-  return usersData.listingOrganizationUsers ?? [];
+    `);
+    const list = usersData.listingOrganizationUsers ?? [];
+    cachedOrgUsers = { data: list, expiresAtMs: Date.now() + METADATA_CACHE_TTL_MS };
+    return list;
+  })();
+
+  inFlightOrgUsersPromise = runner.finally(() => {
+    inFlightOrgUsersPromise = null;
+  });
+  return inFlightOrgUsersPromise;
+}
+
+export function resolverNomeAutorApontamentoArtia(
+  entry: {
+    userId?: number | null;
+    registeredBy?: { name?: string | null } | null;
+  },
+  userMap: ReadonlyMap<number, string>
+): string | null {
+  if (typeof entry.userId === 'number' && entry.userId > 0) {
+    // Quando userId existe, nunca usar registeredBy (que traz a conta de serviço da API)
+    return userMap.get(entry.userId) ?? null;
+  }
+  return entry.registeredBy?.name?.trim() || null;
 }
 
 export async function resolverUsuarioArtia(alvo: {
@@ -602,6 +656,7 @@ export function montarCamposPersonalizadosApontamento(
     tipoApontamento: string;
     autorizadoPor?: string | null;
     justificativa?: string | null;
+    incluirJustificativaVazia?: boolean;
   }
 ): {
   customFields: Array<{ hashField: string; value: string }>;
@@ -630,38 +685,57 @@ export function montarCamposPersonalizadosApontamento(
     customFields.push({ hashField: tipoField.hash, value: valorTipo });
   }
 
+  const ehHoraExtra = /extra/i.test(input.tipoApontamento);
+  const valorAutRaw = input.autorizadoPor?.trim() || '';
+  if (!ehHoraExtra && valorAutRaw) {
+    throw new Error(
+      'Autorizador só pode ser informado para apontamentos de Hora Extra.'
+    );
+  }
+
   const autorizadoField = fields.find((f) =>
     normalizeText(f.tableLabel).includes('autorizado')
   );
-  if (autorizadoField && input.autorizadoPor) {
-    let valorAut = input.autorizadoPor.trim();
-    if (autorizadoField.options && autorizadoField.options.length > 0) {
-      const matchedOpt = autorizadoField.options.find(
-        (opt) => normalizeText(opt) === normalizeText(valorAut)
-      );
-      if (!matchedOpt) {
-        throw new Error(
-          `Autorizador "${valorAut}" não está na lista permitida do Artia.`
+  if (autorizadoField) {
+    if (ehHoraExtra && valorAutRaw) {
+      let valorAut = valorAutRaw;
+      if (autorizadoField.options && autorizadoField.options.length > 0) {
+        const matchedOpt = autorizadoField.options.find(
+          (opt) => normalizeText(opt) === normalizeText(valorAut)
         );
+        if (!matchedOpt) {
+          throw new Error(
+            `Autorizador "${valorAut}" não está na lista permitida do Artia.`
+          );
+        }
+        valorAut = matchedOpt;
       }
-      valorAut = matchedOpt;
+      customFields.push({ hashField: autorizadoField.hash, value: valorAut });
+    } else {
+      // Reflete explicitamente a opção vazia no Artia para evitar seleção padrão indevida
+      customFields.push({ hashField: autorizadoField.hash, value: '' });
     }
-    customFields.push({ hashField: autorizadoField.hash, value: valorAut });
   }
 
   const justificativaField = fields.find((f) =>
     normalizeText(f.tableLabel).includes('justificativa')
   );
-  if (justificativaField && input.justificativa) {
-    customFields.push({
-      hashField: justificativaField.hash,
-      value: input.justificativa.trim(),
-    });
+  if (justificativaField) {
+    const justVal = input.justificativa?.trim() ?? '';
+    if (justVal) {
+      customFields.push({
+        hashField: justificativaField.hash,
+        value: justVal,
+      });
+    } else if (input.incluirJustificativaVazia) {
+      customFields.push({
+        hashField: justificativaField.hash,
+        value: '',
+      });
+    }
   }
 
-  const kindOfHours: 'normal' | 'extra' = /extra/i.test(input.tipoApontamento)
-    ? 'extra'
-    : 'normal';
+  const kindOfHours: 'normal' | 'extra' = ehHoraExtra ? 'extra' : 'normal';
 
   return { customFields, kindOfHours };
 }
@@ -999,11 +1073,7 @@ export async function listarAtividadesPendentesArtia(
         normalizeText(responsavelNome) === normalizeText(matchedUser.name);
 
       const glpiTicketId = extrairGlpiTicketId(a.title || '');
-      const glpiWebBase = env.GLPI_WEB_URL.trim().replace(/\/+$/, '');
-      const linkGlpi =
-        glpiTicketId && glpiWebBase
-          ? `${glpiWebBase}/front/ticket.form.php?id=${glpiTicketId}`
-          : null;
+      const linkGlpi = glpiTicketId ? buildGlpiTicketUrl(glpiTicketId) : null;
 
       return {
         artiaActivityId: String(a.id),
@@ -1230,7 +1300,6 @@ export async function listarHorasSprintsArtia(
 async function varrerHorasSprintsArtia(mesAno: string): Promise<ArtiaSprintHoursResult> {
   const accountId = getConfiguredAccountIdInt();
   const cotasPorCliente = parseClientMonthlyHours();
-  const glpiWebBase = env.GLPI_WEB_URL.trim().replace(/\/+$/, '');
 
   const queryFolders = `
     query ListSprintFolders($accountId: Int!, $page: Int!, $name: String!) {
@@ -1340,10 +1409,7 @@ async function varrerHorasSprintsArtia(mesAno: string): Promise<ArtiaSprintHours
         if (concluida) atividadesConcluidas += 1;
 
         const glpiId = extrairGlpiTicketId(a.title || '');
-        const linkGlpi =
-          glpiId && glpiWebBase
-            ? `${glpiWebBase}/front/ticket.form.php?id=${glpiId}`
-            : null;
+        const linkGlpi = glpiId ? buildGlpiTicketUrl(glpiId) : null;
 
         return {
           artiaActivityId: String(a.id),
@@ -1609,6 +1675,7 @@ export async function validarCamposApontamentoArtia(input: {
   tipoApontamento: string;
   autorizadoPor?: string | null;
   justificativa?: string | null;
+  incluirJustificativaVazia?: boolean;
 }): Promise<{
   customFields: Array<{ hashField: string; value: string }>;
   kindOfHours: 'normal' | 'extra';
@@ -1635,10 +1702,22 @@ async function enviarTimeEntryArtia(params: {
     justificativa: params.justificativa,
   });
 
-  const artiaAtor = params.ator
-    ? await resolverUsuarioArtia(params.ator).catch(() => null)
-    : null;
-  const createdBy = artiaAtor?.email || undefined;
+  if (!params.ator) {
+    const err = new Error(
+      'Usuário autenticado não informado para atribuir o apontamento no Artia.'
+    ) as Error & { statusCode?: number };
+    err.statusCode = 400;
+    throw err;
+  }
+  const artiaAtor = await resolverUsuarioArtia(params.ator);
+  if (!artiaAtor?.email) {
+    const err = new Error(
+      'Não foi possível localizar seu cadastro ativo (com e-mail) no Artia para atribuir o apontamento em seu nome.'
+    ) as Error & { statusCode?: number };
+    err.statusCode = 400;
+    throw err;
+  }
+  const createdBy = artiaAtor.email;
 
   try {
     const result = await callArtiaGraphQL<{ createTimeEntry?: { id?: string } }>(
@@ -1818,11 +1897,142 @@ export async function apontarHorasNoArtia(
   }
 }
 
+interface RawArtiaTimeEntryNode {
+  id: string | number;
+  activityId?: number | null;
+  folderId?: number | null;
+  userId?: number | null;
+  dateAt?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  duration?: number | null;
+  observation?: string | null;
+  status?: string | number | null;
+  registeredBy?: { name?: string | null } | null;
+  customField?: Array<{ hashField?: string | null; value?: string | null }> | null;
+}
+
+function extrairHashesCustomFields(fields: ArtiaCustomFieldDef[] | undefined): {
+  tipoHash?: string;
+  autorizadoHash?: string;
+  justificativaHash?: string;
+} {
+  const list = fields ?? [];
+  return {
+    tipoHash: list.find((f) => {
+      const label = normalizeText(f.tableLabel);
+      return (label.includes('tipo') && label.includes('apontamento')) || label.includes('periodo');
+    })?.hash,
+    autorizadoHash: list.find((f) => normalizeText(f.tableLabel).includes('autorizado'))?.hash,
+    justificativaHash: list.find((f) => normalizeText(f.tableLabel).includes('justificativa'))
+      ?.hash,
+  };
+}
+
+function mapRawArtiaTimeEntry(
+  e: RawArtiaTimeEntryNode,
+  ctx: {
+    accountId: number;
+    fallbackActivityId?: number;
+    userMap: ReadonlyMap<number, string>;
+    hashes: { tipoHash?: string; autorizadoHash?: string; justificativaHash?: string };
+    activityInfo?: { title: string; folderId: number | null } | null;
+  }
+): ArtiaLiveTimeEntry {
+  const cfList = e.customField ?? [];
+  const tipoVal = ctx.hashes.tipoHash
+    ? cfList.find((c) => c.hashField === ctx.hashes.tipoHash)?.value?.trim() || null
+    : null;
+  const autVal = ctx.hashes.autorizadoHash
+    ? cfList.find((c) => c.hashField === ctx.hashes.autorizadoHash)?.value?.trim() || null
+    : null;
+  const justVal = ctx.hashes.justificativaHash
+    ? cfList.find((c) => c.hashField === ctx.hashes.justificativaHash)?.value?.trim() || null
+    : null;
+  const actId = e.activityId ?? ctx.fallbackActivityId ?? 0;
+  const folderId = e.folderId ?? ctx.activityInfo?.folderId ?? null;
+
+  return {
+    id: String(e.id),
+    activityId: actId,
+    activityTitle: ctx.activityInfo?.title ?? null,
+    linkArtia: actId > 0 ? buildArtiaActivityUrl(ctx.accountId, actId, folderId) : null,
+    userId: typeof e.userId === 'number' ? e.userId : null,
+    dateAt: e.dateAt ? String(e.dateAt).slice(0, 10) : '',
+    startTime: e.startTime || null,
+    endTime: e.endTime || null,
+    duration: typeof e.duration === 'number' ? Number(e.duration.toFixed(2)) : 0,
+    observation: (e.observation || '').trim(),
+    registeredByName: resolverNomeAutorApontamentoArtia(e, ctx.userMap),
+    tipoApontamento: tipoVal,
+    autorizadoPor: autVal,
+    justificativa: justVal,
+    status: e.status !== undefined && e.status !== null ? String(e.status) : null,
+  };
+}
+
+async function resolverTitulosAtividadesArtia(
+  accountId: number,
+  activityIds: number[]
+): Promise<Map<number, { title: string; folderId: number | null }>> {
+  const now = Date.now();
+  const result = new Map<number, { title: string; folderId: number | null }>();
+  const missing: number[] = [];
+
+  for (const id of Array.from(new Set(activityIds)).filter((n) => n > 0)) {
+    const cached = cachedActivityTitles.get(id);
+    if (cached && cached.expiresAtMs > now) {
+      result.set(id, { title: cached.title, folderId: cached.folderId });
+    } else {
+      missing.push(id);
+    }
+  }
+
+  // Busca em lotes pequenos para não sobrecarregar a API do Artia
+  for (let i = 0; i < missing.length; i += 6) {
+    const batch = missing.slice(i, i + 6);
+    await Promise.all(
+      batch.map(async (id) => {
+        try {
+          const res = await callArtiaGraphQL<{
+            showActivity?: { title?: string | null; folderId?: number | null };
+          }>(
+            `
+              query ShowArtiaActivityTitle($accountId: Int!, $id: ID!) {
+                showActivity(accountId: $accountId, id: $id) {
+                  title
+                  folderId
+                }
+              }
+            `,
+            { accountId, id: String(id) }
+          );
+          const title = res.showActivity?.title?.trim();
+          const folderId = res.showActivity?.folderId ?? null;
+          if (title) {
+            cachedActivityTitles.set(id, {
+              title,
+              folderId,
+              expiresAtMs: Date.now() + METADATA_CACHE_TTL_MS,
+            });
+            result.set(id, { title, folderId });
+          }
+        } catch {
+          // Ignora falha individual de título para não bloquear a listagem de horas
+        }
+      })
+    );
+  }
+
+  return result;
+}
+
 /**
  * Consulta somente leitura dos apontamentos já registrados diretamente no Artia para uma atividade.
  */
 export async function listarApontamentosAtividadeArtia(
-  artiaActivityId: string
+  artiaActivityId: string,
+  options?: { filterArtiaUserId?: number | null }
 ): Promise<ArtiaLiveTimeEntry[]> {
   const accountId = getConfiguredAccountIdInt();
   const activityId = Number.parseInt(artiaActivityId, 10);
@@ -1830,52 +2040,402 @@ export async function listarApontamentosAtividadeArtia(
     throw new Error('ID numérico da atividade Artia inválido.');
   }
 
+  const [res, orgUsers, meta] = await Promise.all([
+    callArtiaGraphQL<{ listingTimeEntries?: RawArtiaTimeEntryNode[] }>(
+      `
+        query ListActivityTimeEntries($accountId: Int!, $activityId: Int!) {
+          listingTimeEntries(accountId: $accountId, activityId: $activityId) {
+            id
+            activityId
+            folderId
+            userId
+            dateAt
+            startTime
+            endTime
+            duration
+            observation
+            status
+            registeredBy {
+              name
+            }
+            customField {
+              hashField
+              value
+            }
+          }
+        }
+      `,
+      { accountId, activityId }
+    ),
+    listarUsuariosOrganizacaoArtia().catch(() => [] as ArtiaOrgUser[]),
+    obterMetadadosArtia().catch(() => null),
+  ]);
+
+  const userMap = new Map<number, string>();
+  for (const u of orgUsers) {
+    if (Number.isInteger(u.userId) && u.name?.trim()) {
+      userMap.set(u.userId, u.name.trim());
+    }
+  }
+  const hashes = extrairHashesCustomFields(meta?.timeEntryFields);
+
+  const filterUserId = options?.filterArtiaUserId ?? null;
+  const rawEntries = (res.listingTimeEntries ?? []).filter((e) =>
+    typeof filterUserId === 'number' && filterUserId > 0
+      ? e.userId === filterUserId
+      : true
+  );
+
+  return rawEntries
+    .map((e) =>
+      mapRawArtiaTimeEntry(e, {
+        accountId,
+        fallbackActivityId: activityId,
+        userMap,
+        hashes,
+      })
+    )
+    .sort((a, b) => b.dateAt.localeCompare(a.dateAt) || b.id.localeCompare(a.id));
+}
+
+/**
+ * Listagem paginada de apontamentos no Artia (listingTimeEntriesV2), com filtros de período,
+ * atividade e usuário, resolvendo nomes reais por userId e títulos das atividades.
+ */
+export async function listarApontamentosContaArtia(params: {
+  page?: number;
+  dataInicio?: string | null;
+  dataFim?: string | null;
+  activityId?: number | null;
+  filterArtiaUserId?: number | null;
+}): Promise<ArtiaTimeEntriesPageResult> {
+  const accountId = getConfiguredAccountIdInt();
+  const page = Math.max(1, Math.min(100, params.page ?? 1));
+
+  const filter: Record<string, unknown> = {};
+  if (params.dataInicio && params.dataFim) {
+    filter.dateAt = { from: params.dataInicio, to: params.dataFim };
+  }
+  if (typeof params.activityId === 'number' && params.activityId > 0) {
+    filter.activityId = params.activityId;
+  }
+  if (typeof params.filterArtiaUserId === 'number' && params.filterArtiaUserId > 0) {
+    filter.ownerUserIds = [params.filterArtiaUserId];
+  }
+
+  const [res, orgUsers, meta] = await Promise.all([
+    callArtiaGraphQL<{
+      listingTimeEntriesV2?: {
+        currentPage?: number;
+        totalCount?: number;
+        totalPages?: number;
+        timeEntries?: RawArtiaTimeEntryNode[];
+      };
+    }>(
+      `
+        query ListAccountTimeEntries(
+          $accountId: Int!
+          $page: Int!
+          $filter: TimeEntriesFilterInput
+        ) {
+          listingTimeEntriesV2(
+            accountId: $accountId
+            page: $page
+            sortBy: DATE_AT
+            sortType: DESC
+            filter: $filter
+          ) {
+            currentPage
+            totalCount
+            totalPages
+            timeEntries {
+              id
+              activityId
+              folderId
+              userId
+              dateAt
+              startTime
+              endTime
+              duration
+              observation
+              registeredBy {
+                name
+              }
+              customField {
+                hashField
+                value
+              }
+            }
+          }
+        }
+      `,
+      {
+        accountId,
+        page,
+        filter: Object.keys(filter).length > 0 ? filter : undefined,
+      }
+    ),
+    listarUsuariosOrganizacaoArtia().catch(() => [] as ArtiaOrgUser[]),
+    obterMetadadosArtia().catch(() => null),
+  ]);
+
+  const userMap = new Map<number, string>();
+  for (const u of orgUsers) {
+    if (Number.isInteger(u.userId) && u.name?.trim()) {
+      userMap.set(u.userId, u.name.trim());
+    }
+  }
+  const hashes = extrairHashesCustomFields(meta?.timeEntryFields);
+  const rawEntries = res.listingTimeEntriesV2?.timeEntries ?? [];
+
+  const activityIds = rawEntries
+    .map((e) => e.activityId)
+    .filter((id): id is number => typeof id === 'number' && id > 0);
+  const activityTitles = await resolverTitulosAtividadesArtia(accountId, activityIds);
+
+  const apontamentos = rawEntries.map((e) =>
+    mapRawArtiaTimeEntry(e, {
+      accountId,
+      userMap,
+      hashes,
+      activityInfo: e.activityId ? activityTitles.get(e.activityId) ?? null : null,
+    })
+  );
+
+  const totalHorasPagina = Number(
+    apontamentos.reduce((acc, a) => acc + a.duration, 0).toFixed(2)
+  );
+
+  return {
+    apontamentos,
+    totalCount: res.listingTimeEntriesV2?.totalCount ?? apontamentos.length,
+    page: res.listingTimeEntriesV2?.currentPage ?? page,
+    totalPages: Math.max(1, res.listingTimeEntriesV2?.totalPages ?? 1),
+    totalHorasPagina,
+  };
+}
+
+/**
+ * Busca um único apontamento no Artia por ID (usado para verificar propriedade/anti-IDOR antes de editar/apagar).
+ */
+export async function buscarApontamentoArtiaPorId(
+  timeEntryId: string
+): Promise<ArtiaLiveTimeEntry | null> {
+  if (!/^\d+$/.test(timeEntryId)) return null;
+  const accountId = getConfiguredAccountIdInt();
+
+  const [res, orgUsers, meta] = await Promise.all([
+    callArtiaGraphQL<{ showTimeEntry?: RawArtiaTimeEntryNode | null }>(
+      `
+        query ShowArtiaTimeEntry($accountId: Int!, $id: ID!) {
+          showTimeEntry(accountId: $accountId, id: $id) {
+            id
+            activityId
+            folderId
+            userId
+            dateAt
+            startTime
+            endTime
+            duration
+            observation
+            status
+            registeredBy {
+              name
+            }
+            customField {
+              hashField
+              value
+            }
+          }
+        }
+      `,
+      { accountId, id: timeEntryId }
+    ).catch((err) => {
+      if (err instanceof Error && /not found|não encontrad/i.test(err.message)) {
+        return { showTimeEntry: null };
+      }
+      throw err;
+    }),
+    listarUsuariosOrganizacaoArtia().catch(() => [] as ArtiaOrgUser[]),
+    obterMetadadosArtia().catch(() => null),
+  ]);
+
+  const entry = res.showTimeEntry;
+  if (!entry) return null;
+
+  const userMap = new Map<number, string>();
+  for (const u of orgUsers) {
+    if (Number.isInteger(u.userId) && u.name?.trim()) {
+      userMap.set(u.userId, u.name.trim());
+    }
+  }
+  const hashes = extrairHashesCustomFields(meta?.timeEntryFields);
+
+  return mapRawArtiaTimeEntry(entry, { accountId, userMap, hashes });
+}
+
+/**
+ * Atualiza um apontamento existente no Artia (updateTimeEntry).
+ * Atenção: o Artia não permite enviar endTime e duration juntos — enviamos startTime + duration.
+ * Sempre envia valor vazio explícito em Autorizado_por fora de Hora Extra para limpar autorizadores indevidos.
+ */
+export async function atualizarApontamentoNoArtia(params: {
+  timeEntryId: string;
+  ator: { nome: string; email: string };
+  dataApontamento: string;
+  horaInicio: string | null;
+  horas: number;
+  descricao: string;
+  tipoApontamento: string;
+  autorizadoPor: string | null;
+  justificativa: string | null;
+}): Promise<ArtiaLiveTimeEntry> {
+  if (env.ARTIA_READ_ONLY) {
+    const err = new Error(ARTIA_READ_ONLY_MSG) as Error & { statusCode?: number };
+    err.statusCode = 409;
+    throw err;
+  }
+  if (!/^\d+$/.test(params.timeEntryId)) {
+    const err = new Error('ID do apontamento no Artia deve ser numérico.') as Error & {
+      statusCode?: number;
+    };
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const accountId = getConfiguredAccountIdInt();
+  const { customFields, kindOfHours } = await validarCamposApontamentoArtia({
+    tipoApontamento: params.tipoApontamento,
+    autorizadoPor: params.autorizadoPor,
+    justificativa: params.justificativa,
+    incluirJustificativaVazia: true,
+  });
+
+  const artiaAtor = await resolverUsuarioArtia(params.ator);
+  if (!artiaAtor?.email) {
+    const err = new Error(
+      'Não foi possível localizar seu cadastro ativo (com e-mail) no Artia para atualizar o apontamento.'
+    ) as Error & { statusCode?: number };
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const [res, orgUsers, meta] = await Promise.all([
+    callArtiaGraphQL<{ updateTimeEntry?: RawArtiaTimeEntryNode }>(
+      `
+        mutation UpdateFlowSyncTimeEntry(
+          $id: ID!
+          $accountId: Int!
+          $updateBy: String
+          $dateAt: DateTime
+          $startTime: HoursTime
+          $duration: Float
+          $observation: String
+          $kindOfHours: String
+          $customField: [OrganizationCustomFieldsInput!]
+        ) {
+          updateTimeEntry(
+            id: $id
+            accountId: $accountId
+            updateBy: $updateBy
+            dateAt: $dateAt
+            startTime: $startTime
+            duration: $duration
+            observation: $observation
+            kindOfHours: $kindOfHours
+            customField: $customField
+          ) {
+            id
+            activityId
+            folderId
+            userId
+            dateAt
+            startTime
+            endTime
+            duration
+            observation
+            registeredBy {
+              name
+            }
+            customField {
+              hashField
+              value
+            }
+          }
+        }
+      `,
+      {
+        id: params.timeEntryId,
+        accountId,
+        updateBy: artiaAtor.email,
+        dateAt: `${params.dataApontamento}T12:00:00Z`,
+        startTime: params.horaInicio ?? undefined,
+        duration: params.horas,
+        observation: params.descricao,
+        kindOfHours,
+        customField: customFields.length > 0 ? customFields : undefined,
+      }
+    ),
+    listarUsuariosOrganizacaoArtia().catch(() => [] as ArtiaOrgUser[]),
+    obterMetadadosArtia().catch(() => null),
+  ]);
+
+  invalidarCacheArtia();
+  const updated = res.updateTimeEntry;
+  if (!updated) {
+    throw new Error('API do Artia não retornou o apontamento atualizado.');
+  }
+
+  const userMap = new Map<number, string>();
+  for (const u of orgUsers) {
+    if (Number.isInteger(u.userId) && u.name?.trim()) {
+      userMap.set(u.userId, u.name.trim());
+    }
+  }
+  const hashes = extrairHashesCustomFields(meta?.timeEntryFields);
+
+  return mapRawArtiaTimeEntry(updated, { accountId, userMap, hashes });
+}
+
+/**
+ * Exclui permanentemente um apontamento no Artia (destroyTimeEntry).
+ */
+export async function apagarApontamentoNoArtia(params: {
+  timeEntryId: string;
+}): Promise<{ deletedId: string; activityId: number | null }> {
+  if (env.ARTIA_READ_ONLY) {
+    const err = new Error(ARTIA_READ_ONLY_MSG) as Error & { statusCode?: number };
+    err.statusCode = 409;
+    throw err;
+  }
+  if (!/^\d+$/.test(params.timeEntryId)) {
+    const err = new Error('ID do apontamento no Artia deve ser numérico.') as Error & {
+      statusCode?: number;
+    };
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const accountId = getConfiguredAccountIdInt();
   const res = await callArtiaGraphQL<{
-    listingTimeEntries?: Array<{
-      id: string | number;
-      activityId?: number | null;
-      dateAt?: string | null;
-      startTime?: string | null;
-      endTime?: string | null;
-      duration?: number | null;
-      observation?: string | null;
-      status?: string | null;
-      registeredBy?: { name?: string | null } | null;
-    }>;
+    destroyTimeEntry?: { id?: string | number; activityId?: number | null };
   }>(
     `
-      query ListActivityTimeEntries($accountId: Int!, $activityId: Int!) {
-        listingTimeEntries(accountId: $accountId, activityId: $activityId) {
+      mutation DestroyFlowSyncTimeEntry($accountId: Int!, $id: ID!) {
+        destroyTimeEntry(accountId: $accountId, id: $id) {
           id
           activityId
-          dateAt
-          startTime
-          endTime
-          duration
-          observation
-          status
-          registeredBy {
-            name
-          }
         }
       }
     `,
-    { accountId, activityId }
+    { accountId, id: params.timeEntryId }
   );
 
-  return (res.listingTimeEntries ?? [])
-    .map((e) => ({
-      id: String(e.id),
-      activityId: e.activityId ?? activityId,
-      dateAt: e.dateAt ? String(e.dateAt).slice(0, 10) : '',
-      startTime: e.startTime || null,
-      endTime: e.endTime || null,
-      duration: typeof e.duration === 'number' ? Number(e.duration.toFixed(2)) : 0,
-      observation: (e.observation || '').trim(),
-      registeredByName: e.registeredBy?.name?.trim() || null,
-      status: e.status || null,
-    }))
-    .sort((a, b) => b.dateAt.localeCompare(a.dateAt) || b.id.localeCompare(a.id));
+  invalidarCacheArtia();
+  return {
+    deletedId: String(res.destroyTimeEntry?.id ?? params.timeEntryId),
+    activityId: res.destroyTimeEntry?.activityId ?? null,
+  };
 }
 
 export async function comentarAtividadeArtia(params: {
@@ -1892,7 +2452,12 @@ export async function comentarAtividadeArtia(params: {
     throw new Error('ID numérico da atividade Artia inválido.');
   }
 
-  const artiaAtor = await resolverUsuarioArtia(params.ator).catch(() => null);
+  const artiaAtor = await resolverUsuarioArtia(params.ator);
+  if (!artiaAtor?.email) {
+    throw new Error(
+      'Não foi possível localizar seu cadastro ativo (com e-mail) no Artia para publicar o comentário em seu nome.'
+    );
+  }
   const res = await callArtiaGraphQL<{ createComment?: { id?: string } }>(
     `
       mutation CreateArtiaActivityComment(
@@ -1918,7 +2483,7 @@ export async function comentarAtividadeArtia(params: {
       id: activityId,
       object: 'activity',
       content: params.comentario.trim(),
-      createdBy: artiaAtor?.email || undefined,
+      createdBy: artiaAtor.email,
     }
   );
 

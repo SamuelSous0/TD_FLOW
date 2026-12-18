@@ -31,6 +31,7 @@ import {
   comentarAtividadeArtia,
   criarAtividadeNoArtia,
   encontrarStatusArtiaParaLocal,
+  extrairGlpiTicketId,
   extrairIdAtividadeArtia,
   mapArtiaStatusToLocal,
   obterMetadadosArtia,
@@ -354,8 +355,13 @@ router.post(
           });
           return;
         }
+        const sufixoGlpi =
+          data.glpiTicketId && !extrairGlpiTicketId(data.titulo)
+            ? ` (${data.glpiTicketId})`
+            : '';
+        const tituloArtia = `${data.titulo}${sufixoGlpi}`.slice(0, 200);
         const artiaRes = await criarAtividadeNoArtia({
-          titulo: data.titulo,
+          titulo: tituloArtia,
           descricao: data.descricao,
           folderId: artiaFolderId,
           responsavel: { nome: responsavelAlvo.nome, email: responsavelAlvo.email },
@@ -526,7 +532,12 @@ router.patch(
       linkArtia:
         body.linkArtia !== undefined ? body.linkArtia : existente.linkArtia,
       linkGlpi:
-        body.linkGlpi !== undefined ? body.linkGlpi : existente.linkGlpi,
+        body.linkGlpi !== undefined
+          ? body.linkGlpi
+          : body.glpiTicketId !== undefined && String(body.glpiTicketId ?? '').trim() !== ''
+            ? null
+            : existente.linkGlpi,
+      glpiTicketId: body.glpiTicketId,
       linkCommit:
         body.linkCommit !== undefined ? body.linkCommit : existente.linkCommit,
       syncArtiaAtualizado:
@@ -906,7 +917,10 @@ router.get(
     }
 
     const apontamentos = await prisma.apontamentoHoras.findMany({
-      where: { atividadeId: id },
+      where: {
+        atividadeId: id,
+        ...(user.perfil === Perfil.COLABORADOR ? { usuarioId: user.id } : {}),
+      },
       include: {
         usuario: {
           select: { id: true, nome: true, perfil: true, fotoPerfilUrl: true },
@@ -1279,6 +1293,88 @@ router.post(
       error: syncResult.erro,
       apontamento: atualizado,
     });
+  })
+);
+
+// DELETE /api/atividades/:id/apontamentos/:apontamentoId — apagar apontamento local ainda não sincronizado
+router.delete(
+  '/:id/apontamentos/:apontamentoId',
+  requireRole(Perfil.COLABORADOR, Perfil.TECH_LEAD),
+  asyncHandler(async (req, res) => {
+    const id = String(req.params.id);
+    const apontamentoId = String(req.params.apontamentoId);
+    if (!isValidUuid(id) || !isValidUuid(apontamentoId)) {
+      res.status(400).json({ error: 'Identificadores inválidos.' });
+      return;
+    }
+
+    const user = req.user!;
+    const atividade = await prisma.atividade.findUnique({
+      where: { id },
+      include: { participantes: { select: { usuarioId: true } } },
+    });
+    if (!atividade) {
+      res.status(404).json({ error: 'Atividade não encontrada.' });
+      return;
+    }
+    if (!usuarioPodeAcessarAtividade(user, atividade)) {
+      res.status(403).json({ error: 'Acesso negado.' });
+      return;
+    }
+
+    const apontamento = await prisma.apontamentoHoras.findFirst({
+      where: { id: apontamentoId, atividadeId: id },
+    });
+    if (!apontamento) {
+      res.status(404).json({ error: 'Apontamento não encontrado.' });
+      return;
+    }
+    if (user.perfil === Perfil.COLABORADOR && apontamento.usuarioId !== user.id) {
+      res.status(403).json({
+        error: 'Você só pode apagar seus próprios apontamentos de horas.',
+      });
+      return;
+    }
+    if (apontamento.artiaTimeEntryId) {
+      res.status(409).json({
+        error:
+          'Este apontamento já está sincronizado no Artia. Use a exclusão integrada com o Artia.',
+      });
+      return;
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.apontamentoHoras.delete({ where: { id: apontamento.id } });
+      await registrarLog(
+        {
+          atividadeId: atividade.id,
+          usuarioId: user.id,
+          acao: AcaoLog.APONTAMENTO_HORAS_ARTIA,
+          valorAnterior: {
+            apontamentoId: apontamento.id,
+            horas: apontamento.horas,
+            data: apontamento.dataApontamento.toISOString().slice(0, 10),
+            descricao: apontamento.descricao,
+            artiaSyncStatus: apontamento.artiaSyncStatus,
+          },
+          valorNovo: {
+            origem: 'EXCLUSAO_APONTAMENTO_LOCAL',
+            apontamentoId: apontamento.id,
+            excluido: true,
+          },
+        },
+        tx
+      );
+    });
+
+    emitRealtimeEvent({
+      tipo: 'apontamento_criado',
+      atividadeId: atividade.id,
+      destinatariosIds: coletarDestinatariosAtividade(atividade),
+      origemUsuarioId: user.id,
+    });
+
+    res.json({ sucesso: true, deletedId: apontamento.id });
   })
 );
 

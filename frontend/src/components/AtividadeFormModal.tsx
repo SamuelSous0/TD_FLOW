@@ -29,11 +29,23 @@ interface AtividadeFormModalProps {
   equipe: Usuario[];
   artiaReadOnly?: boolean;
   artiaCustomStatuses?: ArtiaCustomStatusDef[];
+  glpiWebUrl?: string | null;
   onClose: () => void;
   onSaved: (
     atividade: Atividade,
     extras?: { artiaStatusAtualizado?: string | null; avisoArtia?: string | null }
   ) => void;
+}
+
+function extrairIdGlpiDeUrl(url: string | null | undefined): string {
+  if (!url) return '';
+  try {
+    const parsed = new URL(url.trim());
+    const id = parsed.searchParams.get('id');
+    return id && /^\d{1,10}$/.test(id) ? id : '';
+  } catch {
+    return '';
+  }
 }
 
 export const AtividadeFormModal: React.FC<AtividadeFormModalProps> = ({
@@ -42,6 +54,7 @@ export const AtividadeFormModal: React.FC<AtividadeFormModalProps> = ({
   equipe,
   artiaReadOnly = true,
   artiaCustomStatuses = [],
+  glpiWebUrl = null,
   onClose,
   onSaved,
 }) => {
@@ -69,6 +82,9 @@ export const AtividadeFormModal: React.FC<AtividadeFormModalProps> = ({
   );
   const [linkArtia, setLinkArtia] = useState(atividade?.linkArtia ?? '');
   const [linkGlpi, setLinkGlpi] = useState(atividade?.linkGlpi ?? '');
+  const [glpiTicketId, setGlpiTicketId] = useState(() =>
+    extrairIdGlpiDeUrl(atividade?.linkGlpi)
+  );
   const [linkCommit, setLinkCommit] = useState(atividade?.linkCommit ?? '');
   const [syncArtiaAtualizado, setSyncArtiaAtualizado] = useState(
     atividade?.syncArtiaAtualizado ?? false
@@ -143,6 +159,11 @@ export const AtividadeFormModal: React.FC<AtividadeFormModalProps> = ({
       return;
     }
 
+    if (glpiTicketId.trim() && !/^\d{1,10}$/.test(glpiTicketId.trim())) {
+      setErro('O ID do chamado GLPI deve conter apenas números (até 10 dígitos).');
+      return;
+    }
+
     const urlErrors = [
       precisaArtia && !criarNoArtia ? validarHttps(linkArtia, 'Link do Artia') : null,
       validarHttps(linkGlpi, 'Link do GLPI'),
@@ -172,6 +193,7 @@ export const AtividadeFormModal: React.FC<AtividadeFormModalProps> = ({
         ambiente: precisaAmbiente ? ambiente : null,
         linkArtia: precisaArtia && !criandoNoArtiaAgora ? linkArtia.trim() || null : null,
         linkGlpi: linkGlpi.trim() || null,
+        glpiTicketId: glpiTicketId.trim() || null,
         linkCommit: precisaCommit ? linkCommit.trim() || null : null,
         syncArtiaAtualizado: precisaSyncDupla ? syncArtiaAtualizado : false,
         syncGlpiAtualizado: precisaSyncDupla ? syncGlpiAtualizado : false,
@@ -476,18 +498,60 @@ export const AtividadeFormModal: React.FC<AtividadeFormModalProps> = ({
 
           {/* Links dinâmicos */}
           <div className="space-y-3">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                Link do GLPI (https://)
-              </label>
-              <input
-                type="url"
-                value={linkGlpi}
-                onChange={(e) => setLinkGlpi(e.target.value)}
-                placeholder="https://glpi.empresa.com.br/front/ticket.form.php?id=..."
-                className={inputClass}
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-[170px_1fr] gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  ID do Chamado GLPI
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={10}
+                  value={glpiTicketId}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
+                    setGlpiTicketId(digits);
+                    const base = glpiWebUrl?.trim().replace(/\/+$/, '');
+                    if (digits && base) {
+                      setLinkGlpi(`${base}/front/ticket.form.php?id=${digits}`);
+                    } else if (!digits && extrairIdGlpiDeUrl(linkGlpi)) {
+                      setLinkGlpi('');
+                    }
+                  }}
+                  placeholder="Ex.: 9156"
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  Link do GLPI (https://)
+                </label>
+                <input
+                  type="url"
+                  value={linkGlpi}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setLinkGlpi(val);
+                    const extracted = extrairIdGlpiDeUrl(val);
+                    if (extracted) {
+                      setGlpiTicketId(extracted);
+                    } else if (!val.trim()) {
+                      setGlpiTicketId('');
+                    }
+                  }}
+                  placeholder={
+                    glpiWebUrl
+                      ? `${glpiWebUrl}/front/ticket.form.php?id=...`
+                      : 'https://glpi.empresa.com.br/front/ticket.form.php?id=...'
+                  }
+                  className={inputClass}
+                />
+              </div>
             </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-1.5">
+              Informe apenas o ID do chamado para gerar o link do GLPI automaticamente, ou cole a URL completa.
+            </p>
 
             {precisaArtia && (
               <div className="space-y-2">

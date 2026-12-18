@@ -16,19 +16,25 @@ import { authenticate, requireRole } from '../middleware/auth';
 import {
   ARTIA_READ_ONLY_MSG,
   alterarStatusAtividadeArtia,
+  apagarApontamentoNoArtia,
   apontarHorasDiretoNoArtia,
+  atualizarApontamentoNoArtia,
   buildArtiaActivityUrl,
+  buscarApontamentoArtiaPorId,
   comentarAtividadeArtia,
   extrairIdAtividadeArtia,
   listarApontamentosAtividadeArtia,
+  listarApontamentosContaArtia,
   listarAtividadesEquipeArtia,
   listarAtividadesPendentesArtia,
   listarHorasSprintsArtia,
   listarPastasArtia,
   mapArtiaStatusToLocal,
   obterMetadadosArtia,
+  resolverUsuarioArtia,
   verificarAcessoAtividadeArtia,
 } from '../services/artia.service';
+import { getGlpiWebBaseUrl } from '../services/glpi.service';
 import { emitRealtimeEvent } from '../lib/realtime';
 import { registrarLog } from '../services/audit.service';
 import {
@@ -272,6 +278,7 @@ router.get(
       res.json({
         accountId: meta.accountId,
         readOnly: meta.readOnly,
+        glpiWebUrl: getGlpiWebBaseUrl(),
         artiaUser: pendentes.artiaUser,
         customStatuses: meta.customStatuses,
         timeEntryFields: meta.timeEntryFields,
@@ -307,6 +314,407 @@ router.get(
   })
 );
 
+// GET /api/artia/apontamentos — listagem geral paginada de apontamentos no Artia
+// COLABORADOR vê estritamente os seus; TECH_LEAD pode filtrar por ?usuarioId=<uuid> ou ver toda a conta
+router.get(
+  '/apontamentos',
+  requireRole(Perfil.COLABORADOR, Perfil.TECH_LEAD),
+  asyncHandler(async (req, res) => {
+    const user = req.user!;
+    const dataInicio =
+      typeof req.query.dataInicio === 'string' && req.query.dataInicio.trim()
+        ? req.query.dataInicio.trim()
+        : null;
+    const dataFim =
+      typeof req.query.dataFim === 'string' && req.query.dataFim.trim()
+        ? req.query.dataFim.trim()
+        : null;
+
+    const isIsoDate = (val: string) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return false;
+      const d = new Date(`${val}T12:00:00.000Z`);
+      return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === val;
+    };
+
+    if ((dataInicio && !dataFim) || (!dataInicio && dataFim)) {
+      res.status(400).json({
+        error: 'Informe tanto dataInicio quanto dataFim (AAAA-MM-DD) para filtrar por período.',
+      });
+      return;
+    }
+    if (dataInicio && dataFim) {
+      if (!isIsoDate(dataInicio) || !isIsoDate(dataFim)) {
+        res.status(400).json({ error: 'Datas inválidas. Use o formato AAAA-MM-DD.' });
+        return;
+      }
+      if (dataInicio > dataFim) {
+        res.status(400).json({ error: 'dataInicio não pode ser maior que dataFim.' });
+        return;
+      }
+    }
+
+    let activityId: number | null = null;
+    if (typeof req.query.activityId === 'string' && req.query.activityId.trim()) {
+      const rawAct = req.query.activityId.trim();
+      if (!/^\d+$/.test(rawAct)) {
+        res.status(400).json({ error: 'Parâmetro activityId deve ser numérico.' });
+        return;
+      }
+      activityId = Number.parseInt(rawAct, 10);
+    }
+
+    const pageRaw =
+      typeof req.query.page === 'string' ? Number.parseInt(req.query.page, 10) : 1;
+    const page = Number.isInteger(pageRaw) && pageRaw >= 1 && pageRaw <= 100 ? pageRaw : 1;
+
+    try {
+      let filterArtiaUserId: number | null = null;
+
+      if (user.perfil === Perfil.COLABORADOR) {
+        const artiaUser = await resolverUsuarioArtia({
+          email: user.email,
+          nome: user.nome,
+        });
+        if (!artiaUser) {
+          res.json({
+            apontamentos: [],
+            totalCount: 0,
+            page: 1,
+            totalPages: 1,
+            totalHorasPagina: 0,
+          });
+          return;
+        }
+        filterArtiaUserId = artiaUser.userId;
+      } else if (
+        typeof req.query.usuarioId === 'string' &&
+        req.query.usuarioId.trim()
+      ) {
+        const requestedId = req.query.usuarioId.trim();
+        if (!isValidUuid(requestedId)) {
+          res.status(400).json({ error: 'Parâmetro usuarioId inválido.' });
+          return;
+        }
+        const alvo = await prisma.usuario.findUnique({
+          where: { id: requestedId },
+          select: { id: true, nome: true, email: true, ativo: true, perfil: true },
+        });
+        if (!alvo || !alvo.ativo || alvo.perfil === Perfil.TV) {
+          res.status(404).json({ error: 'Colaborador não encontrado ou inativo.' });
+          return;
+        }
+        const artiaAlvo = await resolverUsuarioArtia({
+          email: alvo.email,
+          nome: alvo.nome,
+        });
+        if (!artiaAlvo) {
+          res.json({
+            apontamentos: [],
+            totalCount: 0,
+            page: 1,
+            totalPages: 1,
+            totalHorasPagina: 0,
+          });
+          return;
+        }
+        filterArtiaUserId = artiaAlvo.userId;
+      }
+
+      const resultado = await listarApontamentosContaArtia({
+        page,
+        dataInicio,
+        dataFim,
+        activityId,
+        filterArtiaUserId,
+      });
+      res.json(resultado);
+    } catch (err) {
+      const rawMsg =
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível listar os apontamentos de horas no Artia.';
+      res.status(502).json({ error: sanitizeString(rawMsg) });
+    }
+  })
+);
+
+// PATCH /api/artia/apontamentos/:timeEntryId — modificar apontamento no Artia (+ espelho local)
+router.patch(
+  '/apontamentos/:timeEntryId',
+  requireRole(Perfil.COLABORADOR, Perfil.TECH_LEAD),
+  asyncHandler(async (req, res) => {
+    const timeEntryId = String(req.params.timeEntryId);
+    if (!/^\d+$/.test(timeEntryId)) {
+      res.status(400).json({ error: 'ID do apontamento no Artia deve ser numérico.' });
+      return;
+    }
+
+    const parsed = apontamentoPayloadSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Dados de apontamento inválidos.',
+        details: parsed.error.flatten().fieldErrors,
+      });
+      return;
+    }
+
+    if (env.ARTIA_READ_ONLY) {
+      res.status(409).json({ error: ARTIA_READ_ONLY_MSG });
+      return;
+    }
+
+    const user = req.user!;
+    let existente: Awaited<ReturnType<typeof buscarApontamentoArtiaPorId>>;
+    try {
+      existente = await buscarApontamentoArtiaPorId(timeEntryId);
+    } catch (err) {
+      const msg =
+        user.perfil === Perfil.COLABORADOR
+          ? 'Não foi possível confirmar no Artia que este apontamento pertence a você. Tente novamente.'
+          : sanitizeString(
+              err instanceof Error ? err.message : 'Falha ao consultar apontamento no Artia.'
+            );
+      res.status(user.perfil === Perfil.COLABORADOR ? 403 : 502).json({ error: msg });
+      return;
+    }
+
+    if (!existente) {
+      res.status(404).json({ error: 'Apontamento não encontrado no Artia.' });
+      return;
+    }
+
+    if (user.perfil === Perfil.COLABORADOR) {
+      const artiaUser = await resolverUsuarioArtia({
+        email: user.email,
+        nome: user.nome,
+      }).catch(() => null);
+      if (!artiaUser || existente.userId !== artiaUser.userId) {
+        res.status(403).json({
+          error: 'Você só pode modificar seus próprios apontamentos de horas.',
+        });
+        return;
+      }
+    }
+
+    try {
+      const atualizado = await atualizarApontamentoNoArtia({
+        timeEntryId,
+        ator: { nome: user.nome, email: user.email },
+        dataApontamento: parsed.data.dataApontamento,
+        horaInicio: parsed.data.horaInicio,
+        horas: parsed.data.horas,
+        descricao: parsed.data.descricao,
+        tipoApontamento: parsed.data.tipoApontamento,
+        autorizadoPor: parsed.data.autorizadoPor,
+        justificativa: parsed.data.justificativa,
+      });
+
+      const localApont = await prisma.apontamentoHoras.findFirst({
+        where: { artiaTimeEntryId: timeEntryId },
+      });
+      const localMatch =
+        existente.activityId > 0
+          ? await buscarAtividadeLocalVinculada(String(existente.activityId), user)
+          : undefined;
+
+      if (localApont || localMatch) {
+        const agora = new Date();
+        await prisma.$transaction(async (tx) => {
+          if (localApont) {
+            await tx.apontamentoHoras.update({
+              where: { id: localApont.id },
+              data: {
+                horas: parsed.data.horas,
+                dataApontamento: new Date(`${parsed.data.dataApontamento}T12:00:00.000Z`),
+                horaInicio: parsed.data.horaInicio,
+                horaFim: parsed.data.horaFim,
+                tipoApontamento: parsed.data.tipoApontamento,
+                autorizadoPor: parsed.data.autorizadoPor,
+                justificativa: parsed.data.justificativa,
+                descricao: parsed.data.descricao,
+                artiaSyncStatus: StatusSyncArtia.SINCRONIZADO,
+                artiaLastSyncAt: agora,
+                artiaSyncError: null,
+              },
+            });
+          }
+          const atividadeIdLog = localApont?.atividadeId ?? localMatch?.id;
+          if (atividadeIdLog) {
+            await registrarLog(
+              {
+                atividadeId: atividadeIdLog,
+                usuarioId: user.id,
+                acao: AcaoLog.APONTAMENTO_HORAS_ARTIA,
+                valorAnterior: {
+                  artiaTimeEntryId: timeEntryId,
+                  data: existente.dateAt,
+                  horaInicio: existente.startTime,
+                  horaFim: existente.endTime,
+                  horas: existente.duration,
+                  tipoApontamento: existente.tipoApontamento,
+                  autorizadoPor: existente.autorizadoPor,
+                  descricao: existente.observation,
+                },
+                valorNovo: {
+                  origem: 'EDICAO_APONTAMENTO_ARTIA',
+                  artiaTimeEntryId: timeEntryId,
+                  data: parsed.data.dataApontamento,
+                  horaInicio: parsed.data.horaInicio,
+                  horaFim: parsed.data.horaFim,
+                  horas: parsed.data.horas,
+                  tipoApontamento: parsed.data.tipoApontamento,
+                  autorizadoPor: parsed.data.autorizadoPor,
+                  descricao: parsed.data.descricao,
+                },
+              },
+              tx
+            );
+          }
+        });
+      }
+
+      emitRealtimeEvent({
+        tipo: 'apontamento_criado',
+        atividadeId: localApont?.atividadeId ?? localMatch?.id,
+        artiaActivityId: existente.activityId > 0 ? String(existente.activityId) : undefined,
+        destinatariosIds: coletarDestinatariosLocal(user.id, localMatch),
+        origemUsuarioId: user.id,
+      });
+
+      res.json({ sucesso: true, apontamento: atualizado });
+    } catch (err) {
+      const statusCode =
+        typeof (err as { statusCode?: number }).statusCode === 'number'
+          ? (err as { statusCode: number }).statusCode
+          : err instanceof Error && /inválid|não está na lista|só pode ser informado/i.test(err.message)
+            ? 400
+            : 502;
+      const rawMsg =
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível atualizar o apontamento no Artia.';
+      res.status(statusCode).json({ error: sanitizeString(rawMsg) });
+    }
+  })
+);
+
+// DELETE /api/artia/apontamentos/:timeEntryId — apagar apontamento no Artia (+ espelho local)
+router.delete(
+  '/apontamentos/:timeEntryId',
+  requireRole(Perfil.COLABORADOR, Perfil.TECH_LEAD),
+  asyncHandler(async (req, res) => {
+    const timeEntryId = String(req.params.timeEntryId);
+    if (!/^\d+$/.test(timeEntryId)) {
+      res.status(400).json({ error: 'ID do apontamento no Artia deve ser numérico.' });
+      return;
+    }
+
+    if (env.ARTIA_READ_ONLY) {
+      res.status(409).json({ error: ARTIA_READ_ONLY_MSG });
+      return;
+    }
+
+    const user = req.user!;
+    let existente: Awaited<ReturnType<typeof buscarApontamentoArtiaPorId>>;
+    try {
+      existente = await buscarApontamentoArtiaPorId(timeEntryId);
+    } catch (err) {
+      const msg =
+        user.perfil === Perfil.COLABORADOR
+          ? 'Não foi possível confirmar no Artia que este apontamento pertence a você. Tente novamente.'
+          : sanitizeString(
+              err instanceof Error ? err.message : 'Falha ao consultar apontamento no Artia.'
+            );
+      res.status(user.perfil === Perfil.COLABORADOR ? 403 : 502).json({ error: msg });
+      return;
+    }
+
+    if (!existente) {
+      res.status(404).json({ error: 'Apontamento não encontrado no Artia.' });
+      return;
+    }
+
+    if (user.perfil === Perfil.COLABORADOR) {
+      const artiaUser = await resolverUsuarioArtia({
+        email: user.email,
+        nome: user.nome,
+      }).catch(() => null);
+      if (!artiaUser || existente.userId !== artiaUser.userId) {
+        res.status(403).json({
+          error: 'Você só pode apagar seus próprios apontamentos de horas.',
+        });
+        return;
+      }
+    }
+
+    try {
+      const result = await apagarApontamentoNoArtia({ timeEntryId });
+
+      const localApont = await prisma.apontamentoHoras.findFirst({
+        where: { artiaTimeEntryId: timeEntryId },
+      });
+      const localMatch =
+        existente.activityId > 0
+          ? await buscarAtividadeLocalVinculada(String(existente.activityId), user)
+          : undefined;
+
+      if (localApont || localMatch) {
+        await prisma.$transaction(async (tx) => {
+          if (localApont) {
+            await tx.apontamentoHoras.delete({ where: { id: localApont.id } });
+          }
+          const atividadeIdLog = localApont?.atividadeId ?? localMatch?.id;
+          if (atividadeIdLog) {
+            await registrarLog(
+              {
+                atividadeId: atividadeIdLog,
+                usuarioId: user.id,
+                acao: AcaoLog.APONTAMENTO_HORAS_ARTIA,
+                valorAnterior: {
+                  artiaTimeEntryId: timeEntryId,
+                  data: existente.dateAt,
+                  horaInicio: existente.startTime,
+                  horaFim: existente.endTime,
+                  horas: existente.duration,
+                  tipoApontamento: existente.tipoApontamento,
+                  autorizadoPor: existente.autorizadoPor,
+                  descricao: existente.observation,
+                },
+                valorNovo: {
+                  origem: 'EXCLUSAO_APONTAMENTO_ARTIA',
+                  artiaTimeEntryId: timeEntryId,
+                  excluido: true,
+                },
+              },
+              tx
+            );
+          }
+        });
+      }
+
+      emitRealtimeEvent({
+        tipo: 'artia_atualizado',
+        atividadeId: localApont?.atividadeId ?? localMatch?.id,
+        artiaActivityId: existente.activityId > 0 ? String(existente.activityId) : undefined,
+        destinatariosIds: coletarDestinatariosLocal(user.id, localMatch),
+        origemUsuarioId: user.id,
+      });
+
+      res.json({ sucesso: true, deletedId: result.deletedId });
+    } catch (err) {
+      const statusCode =
+        typeof (err as { statusCode?: number }).statusCode === 'number'
+          ? (err as { statusCode: number }).statusCode
+          : 502;
+      const rawMsg =
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível apagar o apontamento no Artia.';
+      res.status(statusCode).json({ error: sanitizeString(rawMsg) });
+    }
+  })
+);
+
 // GET /api/artia/atividades/:activityId/apontamentos — histórico ao vivo do Artia para a atividade
 router.get(
   '/atividades/:activityId/apontamentos',
@@ -333,7 +741,21 @@ router.get(
     }
 
     try {
-      const apontamentos = await listarApontamentosAtividadeArtia(activityId);
+      let filterArtiaUserId: number | null = null;
+      if (user.perfil === Perfil.COLABORADOR) {
+        const artiaUser = await resolverUsuarioArtia({
+          email: user.email,
+          nome: user.nome,
+        });
+        if (!artiaUser) {
+          res.json({ apontamentos: [] });
+          return;
+        }
+        filterArtiaUserId = artiaUser.userId;
+      }
+      const apontamentos = await listarApontamentosAtividadeArtia(activityId, {
+        filterArtiaUserId,
+      });
       res.json({ apontamentos });
     } catch (err) {
       const rawMsg =
