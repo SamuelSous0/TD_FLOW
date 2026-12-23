@@ -262,20 +262,20 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
   }, [apontamentos, buscaTexto]);
 
   const inputClass =
-    'w-full px-3 py-2 rounded-lg border border-outline-variant/50 dark:border-[#494551] bg-surface-container-low dark:bg-[#211f26] text-xs text-on-surface dark:text-[#e6e0e9] placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/30';
+    'w-full px-3 py-2 rounded-lg border border-outline-variant/50 dark:border-[#334D61] bg-surface-container-low dark:bg-[#1C2D3B] text-xs text-on-surface dark:text-[#F1F5F8] placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/30';
 
   return (
     <div className="space-y-5">
       {/* Cabeçalho + resumo */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-surface-container-lowest dark:bg-[#1d1b20] p-5 rounded-2xl border border-outline-variant/40 dark:border-[#494551]/60 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-4 bg-surface-container-lowest dark:bg-[#162430] p-5 rounded-2xl border border-outline-variant/40 dark:border-[#334D61]/60 shadow-xs">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <Clock className="h-5 w-5 text-primary dark:text-inverse-primary" />
-            <h1 className="text-base font-bold text-on-surface dark:text-[#e6e0e9]">
+            <h1 className="text-base font-bold text-on-surface dark:text-[#F1F5F8]">
               {isTechLead ? 'Apontamentos de Horas — Equipe (Artia)' : 'Meus Apontamentos de Horas (Artia)'}
             </h1>
           </div>
-          <p className="text-xs text-on-surface-variant dark:text-[#cbc4d2]">
+          <p className="text-xs text-on-surface-variant dark:text-[#A9BFCF]">
             {totalCount} apontamento{totalCount === 1 ? '' : 's'} encontrado{totalCount === 1 ? '' : 's'} •{' '}
             <strong className="text-primary dark:text-inverse-primary">
               {totalHorasPagina.toFixed(2)}h
@@ -289,7 +289,7 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
             type="button"
             onClick={() => carregar(page)}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-container dark:bg-[#2b2930] hover:bg-surface-container-high dark:hover:bg-[#322f35] text-on-surface dark:text-[#e6e0e9] text-xs font-medium transition cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-container dark:bg-[#253948] hover:bg-surface-container-high dark:hover:bg-[#2F475A] text-on-surface dark:text-[#F1F5F8] text-xs font-medium transition cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Atualizar
@@ -298,7 +298,7 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
           <button
             type="button"
             onClick={onOpenNovoApontamento}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary hover:opacity-90 dark:bg-primary-container text-on-primary text-xs font-semibold shadow-xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary hover:bg-primary-container text-on-primary text-xs font-semibold shadow-xs transition cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             Novo Apontamento
@@ -316,7 +316,7 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
       )}
 
       {erro && (
-        <div className="flex items-start justify-between gap-2 rounded-xl bg-error-container dark:bg-[#93000a]/35 border border-error/30 p-3.5 text-xs font-medium text-on-error-container dark:text-[#ffdad6]">
+        <div className="flex items-start justify-between gap-2 rounded-xl bg-error-container dark:bg-[#6E1C07]/35 border border-error/30 p-3.5 text-xs font-medium text-on-error-container dark:text-[#FAD4C8]">
           <div className="flex items-start gap-2">
             <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
             <span>{erro}</span>
@@ -340,9 +340,9 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
       )}
 
       {/* Barra de filtros */}
-      <div className="bg-surface-container-lowest dark:bg-[#1d1b20] p-4 rounded-xl border border-outline-variant/40 dark:border-[#494551]/60 flex flex-wrap items-end gap-3">
+      <div className="bg-surface-container-lowest dark:bg-[#162430] p-4 rounded-xl border border-outline-variant/40 dark:border-[#334D61]/60 flex flex-wrap items-end gap-3">
         <div className="flex-1 min-w-[180px]">
-          <label className="block text-[11px] font-semibold text-on-surface-variant dark:text-[#cbc4d2] mb-1">
+          <label className="block text-[11px] font-semibold text-on-surface-variant dark:text-[#A9BFCF] mb-1">
             Buscar na página (atividade ou descrição)
           </label>
           <div className="relative">
@@ -358,7 +358,7 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
         </div>
 
         <div className="w-40">
-          <label className="flex items-center gap-1 text-[11px] font-semibold text-on-surface-variant dark:text-[#cbc4d2] mb-1">
+          <label className="flex items-center gap-1 text-[11px] font-semibold text-on-surface-variant dark:text-[#A9BFCF] mb-1">
             <Calendar className="h-3 w-3" />
             Data início
           </label>
@@ -371,7 +371,7 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
         </div>
 
         <div className="w-40">
-          <label className="flex items-center gap-1 text-[11px] font-semibold text-on-surface-variant dark:text-[#cbc4d2] mb-1">
+          <label className="flex items-center gap-1 text-[11px] font-semibold text-on-surface-variant dark:text-[#A9BFCF] mb-1">
             <Calendar className="h-3 w-3" />
             Data fim
           </label>
@@ -385,7 +385,7 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
 
         {isTechLead && equipe.length > 0 && (
           <div className="w-52">
-            <label className="block text-[11px] font-semibold text-on-surface-variant dark:text-[#cbc4d2] mb-1">
+            <label className="block text-[11px] font-semibold text-on-surface-variant dark:text-[#A9BFCF] mb-1">
               Colaborador
             </label>
             <select
@@ -414,7 +414,7 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
               setFiltroUsuarioId('');
               setBuscaTexto('');
             }}
-            className="inline-flex items-center gap-1 px-3 py-2 rounded-lg text-xs text-outline hover:text-on-surface dark:hover:text-[#e6e0e9] bg-surface-container dark:bg-[#2b2930] transition cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-2 rounded-lg text-xs text-outline hover:text-on-surface dark:hover:text-[#F1F5F8] bg-surface-container dark:bg-[#253948] transition cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
             Limpar
@@ -428,8 +428,8 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
           Consultando apontamentos no Artia...
         </div>
       ) : filtrados.length === 0 ? (
-        <div className="bg-surface-container-lowest dark:bg-[#1d1b20] rounded-xl border border-outline-variant/40 dark:border-[#494551]/60 py-14 text-center space-y-1.5">
-          <p className="text-sm font-semibold text-on-surface dark:text-[#e6e0e9]">
+        <div className="bg-surface-container-lowest dark:bg-[#162430] rounded-xl border border-outline-variant/40 dark:border-[#334D61]/60 py-14 text-center space-y-1.5">
+          <p className="text-sm font-semibold text-on-surface dark:text-[#F1F5F8]">
             Nenhum apontamento encontrado.
           </p>
           <p className="text-xs text-outline">
@@ -447,16 +447,16 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
             return (
               <div
                 key={entry.id}
-                className={`rounded-xl bg-surface-container-lowest dark:bg-[#1d1b20] border p-4 space-y-3 transition ${
+                className={`rounded-xl bg-surface-container-lowest dark:bg-[#162430] border p-4 space-y-3 transition ${
                   isEditingThis
                     ? 'border-primary dark:border-inverse-primary shadow-md'
-                    : 'border-outline-variant/40 dark:border-[#494551]/60'
+                    : 'border-outline-variant/40 dark:border-[#334D61]/60'
                 }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-on-surface dark:text-[#e6e0e9]">
+                      <span className="text-sm font-bold text-on-surface dark:text-[#F1F5F8]">
                         {entry.activityTitle || `Atividade #${entry.activityId}`}
                       </span>
                       {entry.linkArtia && (
@@ -483,19 +483,19 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
                         </span>
                       )}
                       <span className="text-outline">•</span>
-                      <span className="font-medium text-on-surface dark:text-[#e6e0e9]">
+                      <span className="font-medium text-on-surface dark:text-[#F1F5F8]">
                         {entry.dateAt}
                       </span>
                       {entry.registeredByName && (
                         <>
                           <span className="text-outline">•</span>
-                          <span className="text-on-surface-variant dark:text-[#cbc4d2]">
+                          <span className="text-on-surface-variant dark:text-[#A9BFCF]">
                             {entry.registeredByName}
                           </span>
                         </>
                       )}
                       {entry.tipoApontamento && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-container dark:bg-[#2b2930] text-on-surface-variant dark:text-[#cbc4d2]">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-container dark:bg-[#253948] text-on-surface-variant dark:text-[#A9BFCF]">
                           {entry.tipoApontamento}
                         </span>
                       )}
@@ -518,7 +518,7 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
                     </div>
 
                     {entry.observation && (
-                      <p className="text-xs text-on-surface-variant dark:text-[#cbc4d2]">
+                      <p className="text-xs text-on-surface-variant dark:text-[#A9BFCF]">
                         {entry.observation}
                       </p>
                     )}
@@ -534,7 +534,7 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => (isEditingThis ? setEditId(null) : iniciarEdicao(entry))}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-surface-container dark:bg-[#2b2930] hover:bg-surface-container-high dark:hover:bg-[#322f35] text-on-surface dark:text-[#e6e0e9] transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-surface-container dark:bg-[#253948] hover:bg-surface-container-high dark:hover:bg-[#2F475A] text-on-surface dark:text-[#F1F5F8] transition cursor-pointer"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                         {isEditingThis ? 'Fechar' : 'Editar'}
@@ -553,7 +553,7 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="px-2.5 py-1.5 rounded-lg bg-surface-container dark:bg-[#2b2930] text-xs font-medium text-on-surface dark:text-[#e6e0e9] cursor-pointer"
+                            className="px-2.5 py-1.5 rounded-lg bg-surface-container dark:bg-[#253948] text-xs font-medium text-on-surface dark:text-[#F1F5F8] cursor-pointer"
                           >
                             Cancelar
                           </button>
@@ -563,7 +563,7 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
                           type="button"
                           onClick={() => setConfirmDeleteId(entry.id)}
                           title="Apagar apontamento do Artia"
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-surface-container dark:bg-[#2b2930] hover:text-error text-on-surface-variant dark:text-[#cbc4d2] transition cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-surface-container dark:bg-[#253948] hover:text-error text-on-surface-variant dark:text-[#A9BFCF] transition cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                           Apagar
@@ -578,11 +578,11 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
                   <form
                     onSubmit={handleSalvarEdicao}
                     autoComplete="off"
-                    className="pt-3 border-t border-outline-variant/30 dark:border-[#494551]/60 space-y-3"
+                    className="pt-3 border-t border-outline-variant/30 dark:border-[#334D61]/60 space-y-3"
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
                       <div>
-                        <label className="block text-[11px] font-semibold text-on-surface-variant dark:text-[#cbc4d2] mb-1">
+                        <label className="block text-[11px] font-semibold text-on-surface-variant dark:text-[#A9BFCF] mb-1">
                           Data *
                         </label>
                         <input
@@ -594,7 +594,7 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-on-surface-variant dark:text-[#cbc4d2] mb-1">
+                        <label className="block text-[11px] font-semibold text-on-surface-variant dark:text-[#A9BFCF] mb-1">
                           Hora início *
                         </label>
                         <input
@@ -606,7 +606,7 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-on-surface-variant dark:text-[#cbc4d2] mb-1">
+                        <label className="block text-[11px] font-semibold text-on-surface-variant dark:text-[#A9BFCF] mb-1">
                           Hora fim *
                         </label>
                         <input
@@ -617,7 +617,7 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
                           className={inputClass}
                         />
                       </div>
-                      <div className="rounded-lg border border-outline-variant/40 dark:border-[#494551] bg-surface-container dark:bg-[#2b2930] px-3 py-1.5 text-center">
+                      <div className="rounded-lg border border-outline-variant/40 dark:border-[#334D61] bg-surface-container dark:bg-[#253948] px-3 py-1.5 text-center">
                         <div className="text-[10px] font-bold uppercase text-outline">Total</div>
                         <div
                           className={`text-xs font-extrabold tabular-nums ${
@@ -633,7 +633,7 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-[11px] font-semibold text-on-surface-variant dark:text-[#cbc4d2] mb-1">
+                        <label className="block text-[11px] font-semibold text-on-surface-variant dark:text-[#A9BFCF] mb-1">
                           Tipo de Apontamento *
                         </label>
                         <select
@@ -650,7 +650,7 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
                       </div>
 
                       <div>
-                        <label className="flex items-center gap-1 text-[11px] font-semibold text-on-surface-variant dark:text-[#cbc4d2] mb-1">
+                        <label className="flex items-center gap-1 text-[11px] font-semibold text-on-surface-variant dark:text-[#A9BFCF] mb-1">
                           <UserCheck className="h-3 w-3 text-primary dark:text-inverse-primary" />
                           Autorizado por {editEhHoraExtra ? '(Hora Extra)' : '(vazio)'}
                         </label>
@@ -679,7 +679,7 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-semibold text-on-surface-variant dark:text-[#cbc4d2] mb-1">
+                        <label className="block text-[11px] font-semibold text-on-surface-variant dark:text-[#A9BFCF] mb-1">
                           Justificativa
                         </label>
                         <input
@@ -694,7 +694,7 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold text-on-surface-variant dark:text-[#cbc4d2] mb-1">
+                      <label className="block text-[11px] font-semibold text-on-surface-variant dark:text-[#A9BFCF] mb-1">
                         Descrição do trabalho realizado *
                       </label>
                       <textarea
@@ -712,14 +712,14 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => setEditId(null)}
-                        className="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-surface-container dark:bg-[#2b2930] text-on-surface dark:text-[#e6e0e9] cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-surface-container dark:bg-[#253948] text-on-surface dark:text-[#F1F5F8] cursor-pointer"
                       >
                         Cancelar
                       </button>
                       <button
                         type="submit"
                         disabled={savingEdit || editDuracao === null}
-                        className="px-4 py-1.5 rounded-lg bg-primary hover:opacity-90 dark:bg-primary-container text-on-primary text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                        className="px-4 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary text-xs font-semibold transition cursor-pointer disabled:opacity-50"
                       >
                         {savingEdit ? 'Salvando no Artia...' : 'Salvar alterações'}
                       </button>
@@ -743,7 +743,7 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
               type="button"
               disabled={page <= 1 || loading}
               onClick={() => carregar(page - 1)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-container dark:bg-[#2b2930] text-on-surface dark:text-[#e6e0e9] disabled:opacity-45 cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-container dark:bg-[#253948] text-on-surface dark:text-[#F1F5F8] disabled:opacity-45 cursor-pointer"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
               Anterior
@@ -752,7 +752,7 @@ export const MeusApontamentosPanel: React.FC<MeusApontamentosPanelProps> = ({
               type="button"
               disabled={page >= totalPages || loading}
               onClick={() => carregar(page + 1)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-container dark:bg-[#2b2930] text-on-surface dark:text-[#e6e0e9] disabled:opacity-45 cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-container dark:bg-[#253948] text-on-surface dark:text-[#F1F5F8] disabled:opacity-45 cursor-pointer"
             >
               Próxima
               <ChevronRight className="h-3.5 w-3.5" />

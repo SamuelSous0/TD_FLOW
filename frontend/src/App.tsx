@@ -42,6 +42,7 @@ import { FlowSyncLogo } from './components/FlowSyncLogo';
 import { UserAvatar } from './components/UserAvatar';
 import { ProfilePhotoModal } from './components/ProfilePhotoModal';
 import { ApontamentoHorasModal } from './components/ApontamentoHorasModal';
+import { ConectividadeMenuWidget } from './components/ConectividadeMenuWidget';
 import { ImportArtiaModal } from './components/ImportArtiaModal';
 import { MeusApontamentosPanel } from './components/MeusApontamentosPanel';
 import { SprintHorasPanel } from './components/SprintHorasPanel';
@@ -591,7 +592,7 @@ export function App() {
       if (res.avisoArtia) {
         setFeedback({
           tipo: 'erro',
-          texto: `Status salvo no FlowSync (${STATUS_LABELS[novoStatus]}), mas houve aviso no Artia: ${res.avisoArtia}`,
+          texto: `Status salvo no T+Fluxo (${STATUS_LABELS[novoStatus]}), mas houve aviso no Artia: ${res.avisoArtia}`,
         });
       } else if (res.artiaStatusAtualizado) {
         setFeedback({
@@ -662,7 +663,7 @@ export function App() {
 
   if (checkingAuth) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background dark:bg-[#141218] text-outline text-sm">
+      <div className="min-h-screen flex items-center justify-center bg-background dark:bg-[#0F1A24] text-outline text-sm">
         Verificando sessão segura...
       </div>
     );
@@ -843,16 +844,16 @@ export function App() {
     <div
       className={`${
         tvLarge ? 'h-screen overflow-hidden' : 'min-h-screen overflow-x-hidden'
-      } bg-background dark:bg-[#141218] text-on-background dark:text-[#e6e0e9] flex flex-col transition-colors`}
+      } bg-background dark:bg-[#0F1A24] text-on-background dark:text-[#F1F5F8] flex flex-col transition-colors`}
     >
-      {/* TopNavBar (Design System Stitch FlowSync) */}
-      <header className="bg-surface dark:bg-[#1d1b20] border-b border-outline-variant/30 dark:border-[#494551]/60 sticky top-0 z-30 shrink-0 shadow-xs transition-colors">
+      {/* TopNavBar (TASCOM Design System V1.0 — T+Fluxo) */}
+      <header className="bg-surface dark:bg-[#162430] border-b border-outline-variant/50 dark:border-[#334D61] sticky top-0 z-30 shrink-0 shadow-xs transition-colors">
         <div
           className={`${containerWidthClass} ${
             tvLarge ? 'min-h-18 py-2' : 'min-h-16 py-2'
           } flex flex-wrap items-center justify-between gap-2 sm:gap-3`}
         >
-          {/* Marca + Navegação de Ambiente / Seções */}
+          {/* Marca TASCOM + T+Fluxo + Navegação de Ambiente / Seções */}
           <div className="flex items-center gap-3 xl:gap-5 min-w-0">
             <button
               type="button"
@@ -860,27 +861,17 @@ export function App() {
                 setAba('atividades');
                 setFiltroAmbiente('');
               }}
-              className="flex items-center gap-2.5 cursor-pointer"
+              className="flex flex-col items-start cursor-pointer group"
             >
               <FlowSyncLogo
-                className={`${
-                  tvLarge ? 'h-10 w-10 rounded-xl' : 'h-8 w-8 rounded-lg'
-                } shrink-0`}
+                variant="wordmark"
+                className={tvLarge ? 'h-9' : 'h-7 sm:h-8'}
               />
-              <div className="text-left leading-none">
-                <span
-                  className={`font-bold tracking-tight text-primary dark:text-inverse-primary block ${
-                    tvLarge ? 'text-xl' : 'text-lg'
-                  }`}
-                >
-                  FlowSync
+              {isTvUser && (
+                <span className="text-[10px] uppercase tracking-[1px] text-outline dark:text-[#A9BFCF] block mt-0.5">
+                  Modo TV · Telão
                 </span>
-                {isTvUser && (
-                  <span className="text-[11px] text-outline dark:text-[#cbc4d2]">
-                    Modo TV / Telão
-                  </span>
-                )}
-              </div>
+              )}
             </button>
 
             {!isTvUser && !panelReadOnly && (
@@ -892,8 +883,8 @@ export function App() {
                   }}
                   className={`px-3.5 py-2 rounded-lg text-sm transition cursor-pointer ${
                     aba === 'atividades' && filtroAmbiente === ''
-                      ? 'font-bold text-primary dark:text-inverse-primary bg-surface-container dark:bg-[#2b2930]'
-                      : 'font-medium text-on-surface-variant dark:text-[#cbc4d2] hover:bg-surface-container dark:hover:bg-[#2b2930]'
+                      ? 'font-bold text-primary dark:text-inverse-primary bg-surface-container dark:bg-[#253948]'
+                      : 'font-medium text-on-surface-variant dark:text-[#A9BFCF] hover:bg-surface-container dark:hover:bg-[#253948]'
                   }`}
                 >
                   Todas
@@ -907,8 +898,8 @@ export function App() {
                   }}
                   className={`px-3.5 py-2 rounded-lg text-sm transition cursor-pointer ${
                     aba === 'atividades' && filtroAmbiente === 'VALIDACAO'
-                      ? 'font-bold text-primary dark:text-inverse-primary bg-surface-container dark:bg-[#2b2930]'
-                      : 'font-medium text-on-surface-variant dark:text-[#cbc4d2] hover:bg-surface-container dark:hover:bg-[#2b2930]'
+                      ? 'font-bold text-primary dark:text-inverse-primary bg-surface-container dark:bg-[#253948]'
+                      : 'font-medium text-on-surface-variant dark:text-[#A9BFCF] hover:bg-surface-container dark:hover:bg-[#253948]'
                   }`}
                 >
                   Validação
@@ -922,8 +913,8 @@ export function App() {
                   }}
                   className={`px-3.5 py-2 rounded-lg text-sm transition cursor-pointer ${
                     aba === 'atividades' && filtroAmbiente === 'PRODUCAO'
-                      ? 'font-bold text-primary dark:text-inverse-primary bg-surface-container dark:bg-[#2b2930]'
-                      : 'font-medium text-on-surface-variant dark:text-[#cbc4d2] hover:bg-surface-container dark:hover:bg-[#2b2930]'
+                      ? 'font-bold text-primary dark:text-inverse-primary bg-surface-container dark:bg-[#253948]'
+                      : 'font-medium text-on-surface-variant dark:text-[#A9BFCF] hover:bg-surface-container dark:hover:bg-[#253948]'
                   }`}
                 >
                   Produção
@@ -942,7 +933,7 @@ export function App() {
                   value={busca}
                   onChange={(e) => setBusca(e.target.value)}
                   placeholder="Buscar atividades..."
-                  className="bg-surface-container dark:bg-[#2b2930] text-on-surface dark:text-[#e6e0e9] placeholder:text-outline pl-9 pr-3 py-1.5 rounded-lg text-xs xl:text-sm border-none focus:outline-none focus:ring-2 focus:ring-primary dark:focus:ring-inverse-primary w-44"
+                  className="bg-surface-container dark:bg-[#253948] text-on-surface dark:text-[#F1F5F8] placeholder:text-outline pl-9 pr-3 py-1.5 rounded-lg text-xs xl:text-sm border-none focus:outline-none focus:ring-2 focus:ring-primary dark:focus:ring-inverse-primary w-44"
                 />
               </div>
             )}
@@ -951,7 +942,7 @@ export function App() {
               <button
                 onClick={() => setModalImportArtiaAberto(true)}
                 title="Importar atividades pendentes do Artia"
-                className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 bg-surface-container dark:bg-[#2b2930] hover:bg-surface-container-high dark:hover:bg-[#322f35] text-on-surface dark:text-[#e6e0e9] px-2.5 xl:px-3 py-2 rounded-lg text-xs font-medium transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 bg-surface-container dark:bg-[#253948] hover:bg-surface-container-high dark:hover:bg-[#2F475A] text-on-surface dark:text-[#F1F5F8] px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer"
               >
                 <Download className="h-4 w-4 shrink-0 text-primary dark:text-inverse-primary" />
                 <span className="hidden xl:inline">Importar Artia</span>
@@ -964,14 +955,14 @@ export function App() {
                   setAba(aba === 'apontamentos' ? 'atividades' : 'apontamentos')
                 }
                 title="Listar, editar e apagar apontamentos de horas no Artia"
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 px-2.5 xl:px-3 py-2 rounded-lg text-xs font-medium transition cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${
                   aba === 'apontamentos'
-                    ? 'bg-secondary-container dark:bg-primary/35 text-on-secondary-container dark:text-inverse-primary font-bold'
-                    : 'bg-surface-container dark:bg-[#2b2930] text-on-surface dark:text-[#e6e0e9] hover:bg-surface-container-high dark:hover:bg-[#322f35]'
+                    ? 'bg-secondary-container dark:bg-primary/25 text-on-secondary-container dark:text-inverse-primary font-bold'
+                    : 'bg-surface-container dark:bg-[#253948] text-on-surface dark:text-[#F1F5F8] hover:bg-surface-container-high dark:hover:bg-[#2F475A]'
                 }`}
               >
                 <ClipboardList className="h-4 w-4 shrink-0 text-primary dark:text-inverse-primary" />
-                <span className="hidden xl:inline">Meus Apontamentos</span>
+                <span className="hidden xl:inline">Meus apontamentos</span>
               </button>
             )}
 
@@ -982,10 +973,10 @@ export function App() {
                   setModalHorasAberto(true);
                 }}
                 title="Apontar horas no Artia"
-                className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 bg-surface-container dark:bg-[#2b2930] hover:bg-surface-container-high dark:hover:bg-[#322f35] text-on-surface dark:text-[#e6e0e9] px-2.5 xl:px-3 py-2 rounded-lg text-xs font-medium transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 bg-surface-container dark:bg-[#253948] hover:bg-surface-container-high dark:hover:bg-[#2F475A] text-on-surface dark:text-[#F1F5F8] px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer"
               >
                 <Clock className="h-4 w-4 shrink-0 text-primary dark:text-inverse-primary" />
-                <span className="hidden xl:inline">Apontar Horas</span>
+                <span className="hidden xl:inline">Apontar horas</span>
               </button>
             )}
 
@@ -995,10 +986,10 @@ export function App() {
                   setAtividadeEditando(null);
                   setModalAberto(true);
                 }}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 bg-primary hover:opacity-90 dark:bg-primary-container dark:hover:bg-primary text-on-primary px-3 py-2 rounded-lg text-xs font-semibold shadow-xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 bg-primary hover:bg-primary-container text-on-primary px-3.5 py-2 rounded-xl text-xs font-display font-semibold shadow-xs transition cursor-pointer"
               >
                 <Plus className="h-4 w-4 shrink-0" />
-                <span className="hidden sm:inline">Nova Atividade</span>
+                <span className="hidden sm:inline">Nova atividade</span>
               </button>
             )}
 
@@ -1008,15 +999,15 @@ export function App() {
                   if (tvAutoPlay) setTvAutoPlay(false);
                   setAba(aba === 'sprints' ? 'atividades' : 'sprints');
                 }}
-                title="Horas por Cliente / Sprint"
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 px-2.5 xl:px-3 py-2 rounded-lg text-xs font-medium transition cursor-pointer ${
+                title="Horas por cliente / sprint"
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${
                   aba === 'sprints'
-                    ? 'bg-secondary-container dark:bg-primary/35 text-on-secondary-container dark:text-inverse-primary font-bold'
-                    : 'bg-surface-container dark:bg-[#2b2930] text-on-surface dark:text-[#e6e0e9] hover:bg-surface-container-high dark:hover:bg-[#322f35]'
+                    ? 'bg-secondary-container dark:bg-primary/25 text-on-secondary-container dark:text-inverse-primary font-bold'
+                    : 'bg-surface-container dark:bg-[#253948] text-on-surface dark:text-[#F1F5F8] hover:bg-surface-container-high dark:hover:bg-[#2F475A]'
                 }`}
               >
                 <BarChart3 className="h-4 w-4 shrink-0" />
-                <span className="hidden xl:inline">Sprints / Horas</span>
+                <span className="hidden xl:inline">Sprints / horas</span>
               </button>
             )}
 
@@ -1030,7 +1021,7 @@ export function App() {
                 className={`inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 px-2.5 xl:px-3 py-2 rounded-lg text-xs font-medium transition cursor-pointer ${
                   aba === 'logs'
                     ? 'bg-secondary-container dark:bg-primary/35 text-on-secondary-container dark:text-inverse-primary font-bold'
-                    : 'bg-surface-container dark:bg-[#2b2930] text-on-surface dark:text-[#e6e0e9] hover:bg-surface-container-high dark:hover:bg-[#322f35]'
+                    : 'bg-surface-container dark:bg-[#253948] text-on-surface dark:text-[#F1F5F8] hover:bg-surface-container-high dark:hover:bg-[#2F475A]'
                 }`}
               >
                 <History className="h-4 w-4 shrink-0" />
@@ -1049,7 +1040,9 @@ export function App() {
               </button>
             )}
 
-            <div className="flex items-center gap-1 border-l border-outline-variant/50 dark:border-[#494551] pl-2.5 shrink-0">
+            {!panelReadOnly && <ConectividadeMenuWidget />}
+
+            <div className="flex items-center gap-1 border-l border-outline-variant/50 dark:border-[#334D61] pl-2.5 shrink-0">
               <button
                 type="button"
                 onClick={toggleTheme}
@@ -1058,7 +1051,7 @@ export function App() {
                     ? 'Alternar para Modo Claro'
                     : 'Alternar para Modo Escuro'
                 }
-                className="p-2 rounded-lg hover:bg-surface-container dark:hover:bg-[#2b2930] text-on-surface-variant dark:text-[#cbc4d2] transition cursor-pointer"
+                className="p-2 rounded-lg hover:bg-surface-container dark:hover:bg-[#253948] text-on-surface-variant dark:text-[#A9BFCF] transition cursor-pointer"
               >
                 {theme === 'dark' ? (
                   <Sun className="h-4 w-4 text-tertiary-fixed-dim" />
@@ -1070,7 +1063,7 @@ export function App() {
               <button
                 onClick={handleLogout}
                 title="Sair"
-                className="p-2 rounded-lg hover:bg-surface-container dark:hover:bg-[#2b2930] text-on-surface-variant dark:text-[#cbc4d2] hover:text-error transition cursor-pointer"
+                className="p-2 rounded-lg hover:bg-surface-container dark:hover:bg-[#253948] text-on-surface-variant dark:text-[#A9BFCF] hover:text-error transition cursor-pointer"
               >
                 <LogOut className="h-4 w-4" />
               </button>
@@ -1081,7 +1074,7 @@ export function App() {
               disabled={isTvUser}
               onClick={() => setModalFotoAberto(true)}
               title={isTvUser ? usuario.nome : 'Alterar foto de perfil'}
-              className={`hidden sm:flex items-center gap-2.5 pl-2.5 border-l border-outline-variant/50 dark:border-[#494551] shrink-0 text-left ${
+              className={`hidden sm:flex items-center gap-2.5 pl-2.5 border-l border-outline-variant/50 dark:border-[#334D61] shrink-0 text-left ${
                 isTvUser ? 'cursor-default' : 'cursor-pointer hover:opacity-85 transition'
               }`}
             >
@@ -1091,10 +1084,10 @@ export function App() {
                 className="h-9 w-9 text-xs"
               />
               <div className="hidden xl:block leading-tight min-w-0">
-                <div className="text-sm font-bold text-on-surface dark:text-[#e6e0e9] whitespace-nowrap truncate max-w-[165px]">
+                <div className="text-sm font-bold text-on-surface dark:text-[#F1F5F8] whitespace-nowrap truncate max-w-[165px]">
                   {usuario.nome}
                 </div>
-                <div className="text-xs text-on-surface-variant dark:text-[#cbc4d2] whitespace-nowrap">
+                <div className="text-xs text-on-surface-variant dark:text-[#A9BFCF] whitespace-nowrap">
                   {isTvUser
                     ? 'TV / Somente leitura'
                     : isTechLead
@@ -1116,7 +1109,7 @@ export function App() {
       >
         {/* Faixa Limpa do Modo TV / Telão */}
         {isTvDisplay && (
-          <div className="shrink-0 bg-surface-container-lowest dark:bg-[#1d1b20] rounded-xl border border-outline-variant/40 dark:border-[#494551]/60 shadow-xs overflow-hidden">
+          <div className="shrink-0 bg-surface-container-lowest dark:bg-[#162430] rounded-xl border border-outline-variant/40 dark:border-[#334D61]/60 shadow-xs overflow-hidden">
             <div className="px-6 py-4 flex flex-wrap items-center justify-between gap-4">
               <h2 className="text-lg xl:text-2xl font-bold tracking-tight text-primary dark:text-inverse-primary">
                 {tvAutoPlay
@@ -1129,12 +1122,12 @@ export function App() {
               {isTechLead && (
                 <div className="flex flex-wrap items-center gap-2">
                   {tvAutoPlay && (
-                    <div className="inline-flex items-center rounded-lg border border-outline-variant/50 dark:border-[#494551] overflow-hidden">
+                    <div className="inline-flex items-center rounded-lg border border-outline-variant/50 dark:border-[#334D61] overflow-hidden">
                       <button
                         type="button"
                         onClick={() => irParaEtapaTv(-1)}
                         title="Etapa anterior"
-                        className="p-1.5 bg-surface-container-lowest dark:bg-[#211f26] hover:bg-surface-container dark:hover:bg-[#2b2930] text-on-surface dark:text-[#e6e0e9] transition cursor-pointer"
+                        className="p-1.5 bg-surface-container-lowest dark:bg-[#1C2D3B] hover:bg-surface-container dark:hover:bg-[#253948] text-on-surface dark:text-[#F1F5F8] transition cursor-pointer"
                       >
                         <ChevronLeft className="h-4 w-4" />
                       </button>
@@ -1142,7 +1135,7 @@ export function App() {
                         type="button"
                         onClick={() => irParaEtapaTv(1)}
                         title="Próxima etapa"
-                        className="p-1.5 bg-surface-container-lowest dark:bg-[#211f26] hover:bg-surface-container dark:hover:bg-[#2b2930] text-on-surface dark:text-[#e6e0e9] border-l border-outline-variant/50 dark:border-[#494551] transition cursor-pointer"
+                        className="p-1.5 bg-surface-container-lowest dark:bg-[#1C2D3B] hover:bg-surface-container dark:hover:bg-[#253948] text-on-surface dark:text-[#F1F5F8] border-l border-outline-variant/50 dark:border-[#334D61] transition cursor-pointer"
                       >
                         <ChevronRight className="h-4 w-4" />
                       </button>
@@ -1154,7 +1147,7 @@ export function App() {
                     onClick={togglePausaTv}
                     className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                       tvAutoPlay
-                        ? 'bg-surface-container hover:bg-surface-container-high dark:bg-[#2b2930] dark:hover:bg-[#322f35] text-on-surface dark:text-[#e6e0e9]'
+                        ? 'bg-surface-container hover:bg-surface-container-high dark:bg-[#253948] dark:hover:bg-[#2F475A] text-on-surface dark:text-[#F1F5F8]'
                         : 'bg-primary hover:opacity-90 text-on-primary'
                     }`}
                   >
@@ -1174,7 +1167,7 @@ export function App() {
               )}
             </div>
 
-            <div className="h-1 w-full bg-surface-container dark:bg-[#2b2930]">
+            <div className="h-1 w-full bg-surface-container dark:bg-[#253948]">
               <div
                 className={`h-full transition-all duration-1000 ease-linear ${
                   tvAutoPlay
@@ -1192,7 +1185,7 @@ export function App() {
             className={`shrink-0 flex items-center justify-between gap-3 px-4 py-3 rounded-xl border text-xs font-medium ${
               feedback.tipo === 'ok'
                 ? 'bg-secondary-container/60 dark:bg-primary/25 border-primary/20 text-on-secondary-fixed dark:text-inverse-primary'
-                : 'bg-error-container dark:bg-[#93000a]/40 border-error/30 text-on-error-container dark:text-[#ffdad6]'
+                : 'bg-error-container dark:bg-[#6E1C07]/40 border-error/30 text-on-error-container dark:text-[#FAD4C8]'
             }`}
           >
             <div className="flex items-center gap-2">
@@ -1216,7 +1209,7 @@ export function App() {
           <>
             {/* Faixa discreta de status Artia + Tempo Real (após login) */}
             {!isTvDisplay && (artiaContexto?.artiaUser || realtimeOnline) && (
-              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl bg-surface-container-low dark:bg-[#1d1b20] border border-outline-variant/30 dark:border-[#494551]/60 text-xs">
+              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl bg-surface-container-low dark:bg-[#162430] border border-outline-variant/30 dark:border-[#334D61]/60 text-xs">
                 <div className="flex flex-wrap items-center gap-3">
                   {realtimeOnline && (
                     <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
@@ -1225,9 +1218,9 @@ export function App() {
                     </span>
                   )}
                   {artiaContexto?.artiaUser && (
-                    <span className="text-on-surface-variant dark:text-[#cbc4d2]">
+                    <span className="text-on-surface-variant dark:text-[#A9BFCF]">
                       Artia vinculado:{' '}
-                      <strong className="text-on-surface dark:text-[#e6e0e9]">
+                      <strong className="text-on-surface dark:text-[#F1F5F8]">
                         {artiaContexto.artiaUser.name}
                       </strong>
                     </span>
@@ -1243,9 +1236,9 @@ export function App() {
 
             {/* 4 KPI Metric Cards (Stitch Bento Overview) */}
             <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-surface-container-low dark:bg-[#1d1b20] p-4 rounded-xl border border-outline-variant/30 dark:border-[#494551]/60 shadow-xs flex items-center justify-between">
+              <div className="bg-surface-container-low dark:bg-[#162430] p-4 rounded-xl border border-outline-variant/30 dark:border-[#334D61]/60 shadow-xs flex items-center justify-between">
                 <div>
-                  <div className="text-[11px] text-on-surface-variant dark:text-[#cbc4d2] font-semibold uppercase tracking-wider">
+                  <div className="text-[11px] text-on-surface-variant dark:text-[#A9BFCF] font-semibold uppercase tracking-wider">
                     Atividades Ativas
                   </div>
                   <div
@@ -1261,9 +1254,9 @@ export function App() {
                 </div>
               </div>
 
-              <div className="bg-surface-container-low dark:bg-[#1d1b20] p-4 rounded-xl border border-outline-variant/30 dark:border-[#494551]/60 shadow-xs flex items-center justify-between">
+              <div className="bg-surface-container-low dark:bg-[#162430] p-4 rounded-xl border border-outline-variant/30 dark:border-[#334D61]/60 shadow-xs flex items-center justify-between">
                 <div>
-                  <div className="text-[11px] text-on-surface-variant dark:text-[#cbc4d2] font-semibold uppercase tracking-wider">
+                  <div className="text-[11px] text-on-surface-variant dark:text-[#A9BFCF] font-semibold uppercase tracking-wider">
                     Commits Pendentes
                   </div>
                   <div
@@ -1279,13 +1272,13 @@ export function App() {
                 </div>
               </div>
 
-              <div className="bg-surface-container-low dark:bg-[#1d1b20] p-4 rounded-xl border border-outline-variant/30 dark:border-[#494551]/60 shadow-xs flex items-center justify-between">
+              <div className="bg-surface-container-low dark:bg-[#162430] p-4 rounded-xl border border-outline-variant/30 dark:border-[#334D61]/60 shadow-xs flex items-center justify-between">
                 <div>
-                  <div className="text-[11px] text-on-surface-variant dark:text-[#cbc4d2] font-semibold uppercase tracking-wider">
+                  <div className="text-[11px] text-on-surface-variant dark:text-[#A9BFCF] font-semibold uppercase tracking-wider">
                     Sync Artia
                   </div>
                   <div
-                    className={`font-bold text-on-surface dark:text-[#e6e0e9] mt-1 ${
+                    className={`font-bold text-on-surface dark:text-[#F1F5F8] mt-1 ${
                       tvLarge ? 'text-3xl xl:text-4xl' : 'text-2xl'
                     }`}
                   >
@@ -1297,9 +1290,9 @@ export function App() {
                 </div>
               </div>
 
-              <div className="bg-surface-container-low dark:bg-[#1d1b20] p-4 rounded-xl border border-outline-variant/30 dark:border-[#494551]/60 shadow-xs flex items-center justify-between">
+              <div className="bg-surface-container-low dark:bg-[#162430] p-4 rounded-xl border border-outline-variant/30 dark:border-[#334D61]/60 shadow-xs flex items-center justify-between">
                 <div>
-                  <div className="text-[11px] text-on-surface-variant dark:text-[#cbc4d2] font-semibold uppercase tracking-wider">
+                  <div className="text-[11px] text-on-surface-variant dark:text-[#A9BFCF] font-semibold uppercase tracking-wider">
                     Validação / Produção
                   </div>
                   <div
@@ -1318,9 +1311,9 @@ export function App() {
 
             {/* Interactive Status Filter Pill Bar (oculta durante exibição automática da TV) */}
             {!panelReadOnly && (
-              <div className="shrink-0 flex flex-wrap items-center justify-between gap-4 bg-surface-container-lowest dark:bg-[#1d1b20] p-4 rounded-xl border border-outline-variant/40 dark:border-[#494551]/60 shadow-xs">
+              <div className="shrink-0 flex flex-wrap items-center justify-between gap-4 bg-surface-container-lowest dark:bg-[#162430] p-4 rounded-xl border border-outline-variant/40 dark:border-[#334D61]/60 shadow-xs">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-bold text-on-surface-variant dark:text-[#cbc4d2] uppercase tracking-wider mr-1">
+                  <span className="text-xs font-bold text-on-surface-variant dark:text-[#A9BFCF] uppercase tracking-wider mr-1">
                     Status:
                   </span>
 
@@ -1329,7 +1322,7 @@ export function App() {
                     className={`px-3 py-1.5 rounded-full text-xs transition cursor-pointer ${
                       filtroStatus === ''
                         ? 'font-bold bg-primary text-on-primary'
-                        : 'font-medium bg-surface-container dark:bg-[#2b2930] hover:bg-surface-container-high dark:hover:bg-[#322f35] text-on-surface dark:text-[#e6e0e9]'
+                        : 'font-medium bg-surface-container dark:bg-[#253948] hover:bg-surface-container-high dark:hover:bg-[#2F475A] text-on-surface dark:text-[#F1F5F8]'
                     }`}
                   >
                     Todos ({todasAtividades.length})
@@ -1349,7 +1342,7 @@ export function App() {
                         className={`px-3 py-1.5 rounded-full text-xs transition cursor-pointer ${
                           active
                             ? 'font-bold bg-primary text-on-primary'
-                            : 'font-medium bg-surface-container dark:bg-[#2b2930] hover:bg-surface-container-high dark:hover:bg-[#322f35] text-on-surface dark:text-[#e6e0e9]'
+                            : 'font-medium bg-surface-container dark:bg-[#253948] hover:bg-surface-container-high dark:hover:bg-[#2F475A] text-on-surface dark:text-[#F1F5F8]'
                         }`}
                       >
                         {STATUS_PILL_SHORT[statusKey]} ({count})
@@ -1362,7 +1355,7 @@ export function App() {
                   <select
                     value={filtroTipo}
                     onChange={(e) => setFiltroTipo(e.target.value)}
-                    className="bg-surface-container dark:bg-[#2b2930] text-on-surface dark:text-[#e6e0e9] text-xs font-medium rounded-lg px-3 py-2 border-none focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    className="bg-surface-container dark:bg-[#253948] text-on-surface dark:text-[#F1F5F8] text-xs font-medium rounded-lg px-3 py-2 border-none focus:outline-none focus:ring-2 focus:ring-primary/30"
                   >
                     <option value="">Todos os Tipos</option>
                     {(Object.keys(TIPO_LABELS) as TipoAtividade[]).map((k) => (
@@ -1377,7 +1370,7 @@ export function App() {
                       <select
                         value={filtroResponsavel}
                         onChange={(e) => setFiltroResponsavel(e.target.value)}
-                        className="bg-surface-container dark:bg-[#2b2930] text-on-surface dark:text-[#e6e0e9] text-xs font-medium rounded-lg px-3 py-2 border-none focus:outline-none focus:ring-2 focus:ring-primary/30 max-w-full sm:max-w-[240px]"
+                        className="bg-surface-container dark:bg-[#253948] text-on-surface dark:text-[#F1F5F8] text-xs font-medium rounded-lg px-3 py-2 border-none focus:outline-none focus:ring-2 focus:ring-primary/30 max-w-full sm:max-w-[240px]"
                       >
                         <option value="">Todos os Responsáveis</option>
                         {artiaEquipe.map((m) => (
@@ -1395,7 +1388,7 @@ export function App() {
                       <select
                         value={filtroPendencia}
                         onChange={(e) => setFiltroPendencia(e.target.value)}
-                        className="bg-surface-container dark:bg-[#2b2930] text-on-surface dark:text-[#e6e0e9] text-xs font-medium rounded-lg px-3 py-2 border-none focus:outline-none focus:ring-2 focus:ring-primary/30"
+                        className="bg-surface-container dark:bg-[#253948] text-on-surface dark:text-[#F1F5F8] text-xs font-medium rounded-lg px-3 py-2 border-none focus:outline-none focus:ring-2 focus:ring-primary/30"
                       >
                         <option value="">Pendências: Todas</option>
                         <option value="em_validacao">
@@ -1424,7 +1417,7 @@ export function App() {
                   {(activeFiltersCount > 0 || busca) && (
                     <button
                       onClick={limparFiltros}
-                      className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs text-outline hover:text-on-surface dark:hover:text-[#e6e0e9] transition cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs text-outline hover:text-on-surface dark:hover:text-[#F1F5F8] transition cursor-pointer"
                     >
                       <X className="h-3.5 w-3.5" />
                       Limpar
@@ -1448,9 +1441,9 @@ export function App() {
                   Carregando atividades...
                 </div>
               ) : nonEmptyStatusGroups.length === 0 ? (
-                <div className="bg-surface-container-lowest dark:bg-[#1d1b20] rounded-xl border border-outline-variant/40 dark:border-[#494551]/60 py-14 text-center space-y-1.5">
+                <div className="bg-surface-container-lowest dark:bg-[#162430] rounded-xl border border-outline-variant/40 dark:border-[#334D61]/60 py-14 text-center space-y-1.5">
                   <p
-                    className={`font-semibold text-on-surface dark:text-[#e6e0e9] ${
+                    className={`font-semibold text-on-surface dark:text-[#F1F5F8] ${
                       tvLarge ? 'text-lg' : 'text-sm'
                     }`}
                   >

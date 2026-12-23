@@ -169,6 +169,14 @@ before(async () => {
     tokenCadastro: {
       findFirst: registra('tokenCadastro.findFirst', () => codigoAtivo),
     },
+    conectividadeLog: {
+      create: registra('conectividadeLog.create', ({ data }) => ({
+        id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        criadoEm: new Date(),
+        ...data,
+      })),
+      findMany: registra('conectividadeLog.findMany', () => []),
+    },
   });
 
   ({ signAuthToken: sign } = await import('../src/middleware/auth'));
@@ -1112,4 +1120,119 @@ test('DELETE /api/atividades/:id/apontamentos/:apontamentoId bloqueia apagar lan
   );
   assert.equal(rOutro.status, 403);
   assert.equal(rSync.status, 409);
+});
+
+test('conectividadeLog sanitiza endpoint/segredos e classifica status HTTP corretamente', async () => {
+  const {
+    sanitizarEndpointLog,
+    classificarStatusHttpConectividade,
+    registrarLogConectividade,
+  } = await import('../src/services/conectividadeLog.service');
+  const { ServicoConectividade, StatusConectividade } = await import('@prisma/client');
+
+  assert.equal(
+    sanitizarEndpointLog('https://user:pass@api.artia.com/graphql?token=segredo#frag'),
+    'https://api.artia.com/graphql'
+  );
+  assert.equal(classificarStatusHttpConectividade(200), StatusConectividade.OK);
+  assert.equal(classificarStatusHttpConectividade(503), StatusConectividade.INDISPONIVEL);
+  assert.equal(classificarStatusHttpConectividade(401), StatusConectividade.ERRO_AUTENTICACAO);
+  assert.equal(classificarStatusHttpConectividade(null, true), StatusConectividade.TIMEOUT);
+
+  chamadas['conectividadeLog.create'] = [];
+  await registrarLogConectividade({
+    servico: ServicoConectividade.ARTIA_AUTH,
+    status: StatusConectividade.INDISPONIVEL,
+    operacao: 'authenticationByClient',
+    endpoint: 'https://user:pass@api.artia.com/graphql?secret=abc',
+    httpStatus: 503,
+    latenciaMs: 120.7,
+    requestId: 'req-123',
+    mensagem: 'Falha com Bearer meuTokenSecreto123',
+    detalhes: { token: 'vazamento', server: 'cloudflare' },
+  });
+
+  assert.equal(chamadas['conectividadeLog.create'].length, 1);
+  const created = chamadas['conectividadeLog.create'][0] as {
+    data: {
+      endpoint: string;
+      latenciaMs: number;
+      mensagem: string;
+      detalhes: { token: string; server: string };
+    };
+  };
+  assert.equal(created.data.endpoint, 'https://api.artia.com/graphql');
+  assert.equal(created.data.latenciaMs, 121);
+  assert.equal(created.data.mensagem.includes('meuTokenSecreto123'), false);
+  assert.equal(created.data.detalhes.token, '[REDACTED]');
+  assert.equal(created.data.detalhes.server, 'cloudflare');
+});
+
+test('GET /api/logs/conectividade exige TECH_LEAD (401 anônimo, 403 COLABORADOR/TV, 200 TECH_LEAD) e valida filtros', async () => {
+  const rAnon = await fetch(`${base}/api/logs/conectividade`);
+  const rColab = await fetch(`${base}/api/logs/conectividade`, comoUsuario(COLAB));
+  const rTv = await fetch(`${base}/api/logs/conectividade`, comoUsuario(TV));
+  const rLead = await fetch(
+    `${base}/api/logs/conectividade?servico=ARTIA_AUTH&status=INDISPONIVEL&limit=20`,
+    comoUsuario(LEAD)
+  );
+  const rInv = await fetch(
+    `${base}/api/logs/conectividade?servico=INVALIDO`,
+    comoUsuario(LEAD)
+  );
+
+  assert.equal(rAnon.status, 401);
+  assert.equal(rColab.status, 403);
+  assert.equal(rTv.status, 403);
+  assert.equal(rLead.status, 200);
+  assert.equal(rInv.status, 400);
+});
+
+test('GET /api/integracoes/conectividade permite COLABORADOR/TECH_LEAD, bloqueia anônimo (401) e TV (403), sem vazar segredos', async () => {
+  const { resetarCacheConectividade } = await import(
+    '../src/services/conectividadeCheck.service'
+  );
+  const { env } = await import('../src/config/env');
+  const prevUrl = env.ARTIA_API_URL;
+  const prevClientId = env.ARTIA_CLIENT_ID;
+  const prevClientSecret = env.ARTIA_CLIENT_SECRET;
+  const prevToken = env.ARTIA_API_TOKEN;
+  const prevGlpiApi = env.GLPI_API_URL;
+  const prevGlpiWeb = env.GLPI_WEB_URL;
+
+  try {
+    resetarCacheConectividade();
+    env.ARTIA_CLIENT_ID = '';
+    env.ARTIA_CLIENT_SECRET = '';
+    env.ARTIA_API_TOKEN = '';
+    env.GLPI_API_URL = '';
+    env.GLPI_WEB_URL = '';
+
+    const rAnon = await fetch(`${base}/api/integracoes/conectividade`);
+    const rTv = await fetch(`${base}/api/integracoes/conectividade`, comoUsuario(TV));
+    const rColab = await fetch(`${base}/api/integracoes/conectividade`, comoUsuario(COLAB));
+    const rLead = await fetch(`${base}/api/integracoes/conectividade`, comoUsuario(LEAD));
+
+    assert.equal(rAnon.status, 401);
+    assert.equal(rTv.status, 403);
+    assert.equal(rColab.status, 200);
+    assert.equal(rLead.status, 200);
+
+    const body = (await rColab.json()) as {
+      artia: { status: string; conectado: boolean };
+      glpi: { status: string; conectado: boolean };
+      ultimosEventos: unknown[];
+    };
+    assert.equal(body.artia.status, 'NAO_CONFIGURADO');
+    assert.equal(body.glpi.status, 'NAO_CONFIGURADO');
+    assert.equal(Array.isArray(body.ultimosEventos), true);
+  } finally {
+    env.ARTIA_API_URL = prevUrl;
+    env.ARTIA_CLIENT_ID = prevClientId;
+    env.ARTIA_CLIENT_SECRET = prevClientSecret;
+    env.ARTIA_API_TOKEN = prevToken;
+    env.GLPI_API_URL = prevGlpiApi;
+    env.GLPI_WEB_URL = prevGlpiWeb;
+    resetarCacheConectividade();
+  }
 });

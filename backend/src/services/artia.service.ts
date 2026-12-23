@@ -3,12 +3,18 @@ import {
   ApontamentoHoras,
   Atividade,
   Perfil,
+  ServicoConectividade,
+  StatusConectividade,
   StatusSyncArtia,
 } from '@prisma/client';
 import { env } from '../config/env';
 import { prisma } from '../lib/prisma';
 import { sanitizeString } from '../lib/sanitize';
 import { registrarLog } from './audit.service';
+import {
+  classificarStatusHttpConectividade,
+  registrarLogConectividade,
+} from './conectividadeLog.service';
 import { buildGlpiTicketUrl } from './glpi.service';
 
 export interface ArtiaSyncResult {
@@ -294,6 +300,142 @@ export function getArtiaConfigStatus() {
   };
 }
 
+export interface ArtiaConnectivityCheckResult {
+  configurado: boolean;
+  conectado: boolean;
+  status: StatusConectividade | 'NAO_CONFIGURADO';
+  httpStatus: number | null;
+  latenciaMs: number | null;
+  requestId: string | null;
+  mensagem: string;
+}
+
+/**
+ * Sonda somente leitura da conectividade com a API GraphQL do Artia (token + `{ __typename }`),
+ * registrando o resultado na tabela `conectividade_logs` do Neon.
+ */
+export async function verificarConexaoArtia(
+  usuarioId?: string | null
+): Promise<ArtiaConnectivityCheckResult> {
+  const cfg = getArtiaConfigStatus();
+  if (!cfg.configurado) {
+    return {
+      configurado: false,
+      conectado: false,
+      status: 'NAO_CONFIGURADO',
+      httpStatus: null,
+      latenciaMs: null,
+      requestId: null,
+      mensagem: 'Credenciais do Artia não configuradas no .env.',
+    };
+  }
+
+  const inicioMs = Date.now();
+  try {
+    const { token, organizationId } = await getValidArtiaAuth(false);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), env.ARTIA_SYNC_TIMEOUT_MS);
+    try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      };
+      if (organizationId) {
+        headers['OrganizationId'] = organizationId;
+      }
+      const res = await fetch(env.ARTIA_API_URL, {
+        method: 'POST',
+        signal: controller.signal,
+        headers,
+        body: JSON.stringify({ query: 'query FlowSyncHealthCheck { __typename }' }),
+      });
+      const latenciaMs = Date.now() - inicioMs;
+      const requestId = res.headers.get('x-request-id') || res.headers.get('cf-ray');
+      const artiaAppError = res.headers.get('x-artia-app-error') === 'true';
+
+      if (!res.ok) {
+        const statusLog = classificarStatusHttpConectividade(res.status);
+        const mensagem =
+          res.status === 502 || res.status === 503 || res.status === 504
+            ? `API GraphQL do Artia temporariamente indisponível (HTTP ${res.status}).`
+            : `API GraphQL do Artia retornou HTTP ${res.status}.`;
+        void registrarLogConectividade({
+          servico: ServicoConectividade.ARTIA_GRAPHQL,
+          status: statusLog,
+          operacao: 'FlowSyncHealthCheck',
+          endpoint: env.ARTIA_API_URL,
+          httpStatus: res.status,
+          latenciaMs,
+          requestId,
+          mensagem,
+          detalhes: { server: res.headers.get('server'), artiaAppError },
+          usuarioId,
+        });
+        return {
+          configurado: true,
+          conectado: false,
+          status: statusLog,
+          httpStatus: res.status,
+          latenciaMs,
+          requestId,
+          mensagem,
+        };
+      }
+
+      const mensagem = 'API GraphQL do Artia conectada e respondendo normalmente.';
+      void registrarLogConectividade({
+        servico: ServicoConectividade.ARTIA_GRAPHQL,
+        status: StatusConectividade.OK,
+        operacao: 'FlowSyncHealthCheck',
+        endpoint: env.ARTIA_API_URL,
+        httpStatus: res.status,
+        latenciaMs,
+        requestId,
+        mensagem,
+        usuarioId,
+      });
+      return {
+        configurado: true,
+        conectado: true,
+        status: StatusConectividade.OK,
+        httpStatus: res.status,
+        latenciaMs,
+        requestId,
+        mensagem,
+      };
+    } finally {
+      clearTimeout(timeout);
+    }
+  } catch (err) {
+    const latenciaMs = Date.now() - inicioMs;
+    const typed = err as Error & {
+      httpStatus?: number;
+      requestId?: string | null;
+      conectividadeStatus?: StatusConectividade;
+    };
+    const isTimeout = err instanceof Error && err.name === 'AbortError';
+    const httpStatus = typeof typed.httpStatus === 'number' ? typed.httpStatus : null;
+    const statusLog =
+      typed.conectividadeStatus ?? classificarStatusHttpConectividade(httpStatus, isTimeout);
+    const mensagem = sanitizeString(
+      isTimeout
+        ? 'Tempo esgotado ao conectar à API GraphQL do Artia.'
+        : err instanceof Error
+          ? err.message
+          : 'Falha ao conectar à API GraphQL do Artia.'
+    );
+    return {
+      configurado: true,
+      conectado: false,
+      status: statusLog,
+      httpStatus,
+      latenciaMs,
+      requestId: typed.requestId ?? null,
+      mensagem,
+    };
+  }
+}
+
 export function extrairIdAtividadeArtia(linkArtia: string): string | null {
   const match = linkArtia.match(/(\d+)(?:\/?$|\?)/);
   return match ? match[1] : null;
@@ -342,9 +484,16 @@ function parseJwtMetadata(token: string): {
   }
 }
 
+function extrairNomeOperacaoGraphQL(query: string): string {
+  const m = query.match(/\b(?:query|mutation)\s+([A-Za-z0-9_]+)/i);
+  return m ? m[1] : 'graphql';
+}
+
 async function fetchArtiaTokenByClient(): Promise<CachedArtiaToken> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), env.ARTIA_SYNC_TIMEOUT_MS);
+  const inicioMs = Date.now();
+  let jaLogado = false;
 
   try {
     const response = await fetch(env.ARTIA_API_URL, {
@@ -366,8 +515,39 @@ async function fetchArtiaTokenByClient(): Promise<CachedArtiaToken> {
       }),
     });
 
+    const requestId = response.headers.get('x-request-id') || response.headers.get('cf-ray');
+    const artiaAppError = response.headers.get('x-artia-app-error') === 'true';
+
     if (!response.ok) {
-      throw new Error(`Falha na autenticação com o Artia (HTTP ${response.status}).`);
+      const statusLog = classificarStatusHttpConectividade(response.status);
+      const msg =
+        response.status === 502 || response.status === 503 || response.status === 504
+          ? `API GraphQL do Artia temporariamente indisponível (HTTP ${response.status}). Não é erro de login/credenciais — tente novamente em alguns minutos.`
+          : `Falha na autenticação com o Artia (HTTP ${response.status}).`;
+      jaLogado = true;
+      void registrarLogConectividade({
+        servico: ServicoConectividade.ARTIA_AUTH,
+        status: statusLog,
+        operacao: 'authenticationByClient',
+        endpoint: env.ARTIA_API_URL,
+        httpStatus: response.status,
+        latenciaMs: Date.now() - inicioMs,
+        requestId,
+        mensagem: msg,
+        detalhes: {
+          server: response.headers.get('server'),
+          artiaAppError,
+        },
+      });
+      const err = new Error(msg) as Error & {
+        httpStatus?: number;
+        requestId?: string | null;
+        conectividadeStatus?: StatusConectividade;
+      };
+      err.httpStatus = response.status;
+      err.requestId = requestId;
+      err.conectividadeStatus = statusLog;
+      throw err;
     }
 
     const payload = (await response.json()) as {
@@ -376,15 +556,48 @@ async function fetchArtiaTokenByClient(): Promise<CachedArtiaToken> {
     };
 
     if (payload.errors && payload.errors.length > 0) {
-      throw new Error(
-        `Falha na autenticação com o Artia: ${payload.errors.map((e) => e.message).join('; ')}`
-      );
+      const msg = `Falha na autenticação com o Artia: ${payload.errors.map((e) => e.message).join('; ')}`;
+      jaLogado = true;
+      void registrarLogConectividade({
+        servico: ServicoConectividade.ARTIA_AUTH,
+        status: StatusConectividade.ERRO_AUTENTICACAO,
+        operacao: 'authenticationByClient',
+        endpoint: env.ARTIA_API_URL,
+        httpStatus: response.status,
+        latenciaMs: Date.now() - inicioMs,
+        requestId,
+        mensagem: msg,
+      });
+      throw new Error(msg);
     }
 
     const token = payload.data?.authenticationByClient?.token;
     if (!token) {
-      throw new Error('API do Artia não retornou token de autenticação.');
+      const msg = 'API do Artia não retornou token de autenticação.';
+      jaLogado = true;
+      void registrarLogConectividade({
+        servico: ServicoConectividade.ARTIA_AUTH,
+        status: StatusConectividade.ERRO_AUTENTICACAO,
+        operacao: 'authenticationByClient',
+        endpoint: env.ARTIA_API_URL,
+        httpStatus: response.status,
+        latenciaMs: Date.now() - inicioMs,
+        requestId,
+        mensagem: msg,
+      });
+      throw new Error(msg);
     }
+
+    void registrarLogConectividade({
+      servico: ServicoConectividade.ARTIA_AUTH,
+      status: StatusConectividade.OK,
+      operacao: 'authenticationByClient',
+      endpoint: env.ARTIA_API_URL,
+      httpStatus: response.status,
+      latenciaMs: Date.now() - inicioMs,
+      requestId,
+      mensagem: 'Token Artia obtido com sucesso.',
+    });
 
     const meta = parseJwtMetadata(token);
     return {
@@ -392,6 +605,19 @@ async function fetchArtiaTokenByClient(): Promise<CachedArtiaToken> {
       expiresAtMs: meta.expiresAtMs,
       organizationId: meta.organizationId,
     };
+  } catch (err) {
+    if (!jaLogado) {
+      const isTimeout = err instanceof Error && err.name === 'AbortError';
+      void registrarLogConectividade({
+        servico: ServicoConectividade.ARTIA_AUTH,
+        status: classificarStatusHttpConectividade(null, isTimeout),
+        operacao: 'authenticationByClient',
+        endpoint: env.ARTIA_API_URL,
+        latenciaMs: Date.now() - inicioMs,
+        mensagem: err instanceof Error ? err.message : 'Erro de rede ao autenticar no Artia.',
+      });
+    }
+    throw err;
   } finally {
     clearTimeout(timeout);
   }
@@ -465,6 +691,9 @@ async function callArtiaGraphQL<T = Record<string, unknown>>(
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), env.ARTIA_SYNC_TIMEOUT_MS);
+  const inicioMs = Date.now();
+  const operacao = extrairNomeOperacaoGraphQL(query);
+  let jaLogado = false;
 
   try {
     const headers: Record<string, string> = {
@@ -487,8 +716,30 @@ async function callArtiaGraphQL<T = Record<string, unknown>>(
       return callArtiaGraphQL<T>(query, variables, true);
     }
 
+    const requestId = response.headers.get('x-request-id') || response.headers.get('cf-ray');
+    const artiaAppError = response.headers.get('x-artia-app-error') === 'true';
+
     if (!response.ok) {
-      throw new Error(`Artia API retornou HTTP ${response.status}`);
+      const msg =
+        response.status === 502 || response.status === 503 || response.status === 504
+          ? `API GraphQL do Artia temporariamente indisponível (HTTP ${response.status}).`
+          : `Artia API retornou HTTP ${response.status}`;
+      jaLogado = true;
+      void registrarLogConectividade({
+        servico: ServicoConectividade.ARTIA_GRAPHQL,
+        status: classificarStatusHttpConectividade(response.status),
+        operacao,
+        endpoint: env.ARTIA_API_URL,
+        httpStatus: response.status,
+        latenciaMs: Date.now() - inicioMs,
+        requestId,
+        mensagem: msg,
+        detalhes: {
+          server: response.headers.get('server'),
+          artiaAppError,
+        },
+      });
+      throw new Error(msg);
     }
 
     const payload = (await response.json()) as {
@@ -496,10 +747,35 @@ async function callArtiaGraphQL<T = Record<string, unknown>>(
       errors?: Array<{ message: string }>;
     };
     if (payload.errors && payload.errors.length > 0) {
-      throw new Error(payload.errors.map((e) => e.message).join('; '));
+      const msg = payload.errors.map((e) => e.message).join('; ');
+      jaLogado = true;
+      void registrarLogConectividade({
+        servico: ServicoConectividade.ARTIA_GRAPHQL,
+        status: StatusConectividade.ERRO,
+        operacao,
+        endpoint: env.ARTIA_API_URL,
+        httpStatus: response.status,
+        latenciaMs: Date.now() - inicioMs,
+        requestId,
+        mensagem: msg,
+      });
+      throw new Error(msg);
     }
 
     return (payload.data ?? {}) as T;
+  } catch (err) {
+    if (!jaLogado) {
+      const isTimeout = err instanceof Error && err.name === 'AbortError';
+      void registrarLogConectividade({
+        servico: ServicoConectividade.ARTIA_GRAPHQL,
+        status: classificarStatusHttpConectividade(null, isTimeout),
+        operacao,
+        endpoint: env.ARTIA_API_URL,
+        latenciaMs: Date.now() - inicioMs,
+        mensagem: err instanceof Error ? err.message : 'Erro de rede na chamada GraphQL do Artia.',
+      });
+    }
+    throw err;
   } finally {
     clearTimeout(timeout);
   }

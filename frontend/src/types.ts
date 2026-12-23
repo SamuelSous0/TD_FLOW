@@ -249,6 +249,48 @@ export interface AtividadeLog {
   };
 }
 
+export type StatusConectividade =
+  | 'OK'
+  | 'INDISPONIVEL'
+  | 'TIMEOUT'
+  | 'ERRO_AUTENTICACAO'
+  | 'ERRO'
+  | 'NAO_CONFIGURADO';
+
+export interface ServicoConectividadeResumo {
+  servico: 'ARTIA' | 'GLPI';
+  nome: string;
+  configurado: boolean;
+  modo: 'api' | 'web_only' | 'nao_configurado';
+  status: StatusConectividade;
+  conectado: boolean;
+  httpStatus: number | null;
+  latenciaMs: number | null;
+  requestId: string | null;
+  mensagem: string;
+  verificadoEm: string;
+}
+
+export interface ConectividadeEventoResumo {
+  id: string;
+  servico: 'ARTIA_AUTH' | 'ARTIA_GRAPHQL' | 'GLPI' | 'NEON_DB' | 'SMTP';
+  status: Exclude<StatusConectividade, 'NAO_CONFIGURADO'>;
+  operacao: string;
+  httpStatus: number | null;
+  latenciaMs: number | null;
+  requestId: string | null;
+  mensagem: string | null;
+  criadoEm: string;
+}
+
+export interface ConectividadeIntegracoesResumo {
+  atualizadoEm: string;
+  emCache: boolean;
+  artia: ServicoConectividadeResumo;
+  glpi: ServicoConectividadeResumo;
+  ultimosEventos: ConectividadeEventoResumo[];
+}
+
 export const TIPO_LABELS: Record<TipoAtividade, string> = {
   PROJETO: 'Projeto',
   PAINEL: 'Painel',

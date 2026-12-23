@@ -15,6 +15,8 @@ import { addRealtimeClient } from './lib/realtime';
 import { Perfil } from '@prisma/client';
 import { getArtiaConfigStatus } from './services/artia.service';
 import { getGlpiConfigStatus } from './services/glpi.service';
+import { obterResumoConectividadeApis } from './services/conectividadeCheck.service';
+import { asyncHandler } from './lib/asyncHandler';
 
 export function createApp() {
   const app = express();
@@ -60,6 +62,21 @@ export function createApp() {
         glpi: getGlpiConfigStatus(),
       });
     }
+  );
+
+  // Sonda leve de conectividade (Artia + GLPI) para o visualizador do menu (bloqueado para TV)
+  app.get(
+    '/api/integracoes/conectividade',
+    authenticate,
+    requireRole(Perfil.COLABORADOR, Perfil.TECH_LEAD),
+    asyncHandler(async (req, res) => {
+      const forceRefresh = req.query.refresh === '1';
+      const resumo = await obterResumoConectividadeApis({
+        forceRefresh,
+        usuarioId: req.user!.id,
+      });
+      res.json(resumo);
+    })
   );
 
   app.get('/api/events', authenticate, (req, res) => {

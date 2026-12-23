@@ -118,15 +118,15 @@ export function ImportArtiaModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-surface-container-lowest dark:bg-[#1d1b20] border border-outline-variant/60 dark:border-[#494551] rounded-2xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div className="bg-surface-container-lowest dark:bg-[#162430] border border-outline-variant/60 dark:border-[#334D61] rounded-2xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-outline-variant/50 dark:border-[#494551] flex items-center justify-between gap-3">
+        <div className="px-6 py-4 border-b border-outline-variant/50 dark:border-[#334D61] flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-on-surface dark:text-[#e6e0e9] flex items-center gap-2">
+            <h2 className="text-lg font-bold text-on-surface dark:text-[#F1F5F8] flex items-center gap-2">
               <Download className="h-5 w-5 text-primary dark:text-inverse-primary" />
               Importar Atividades Pendentes do Artia
             </h2>
-            <p className="text-xs text-on-surface-variant dark:text-[#cbc4d2] mt-0.5">
+            <p className="text-xs text-on-surface-variant dark:text-[#A9BFCF] mt-0.5">
               {artiaUserNome
                 ? `Usuário Artia vinculado: ${artiaUserNome}`
                 : 'Consulta em tempo real (somente leitura) das atividades não concluídas no Artia.'}
@@ -138,7 +138,7 @@ export function ImportArtiaModal({
               onClick={carregar}
               disabled={loading}
               title="Atualizar lista do Artia"
-              className="p-2 rounded-lg hover:bg-surface-container dark:hover:bg-[#2b2930] text-on-surface-variant dark:text-[#cbc4d2] transition cursor-pointer disabled:opacity-50"
+              className="p-2 rounded-lg hover:bg-surface-container dark:hover:bg-[#253948] text-on-surface-variant dark:text-[#A9BFCF] transition cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -146,7 +146,7 @@ export function ImportArtiaModal({
               type="button"
               onClick={onClose}
               title="Fechar"
-              className="p-2 rounded-lg hover:bg-surface-container dark:hover:bg-[#2b2930] text-on-surface-variant dark:text-[#cbc4d2] transition cursor-pointer"
+              className="p-2 rounded-lg hover:bg-surface-container dark:hover:bg-[#253948] text-on-surface-variant dark:text-[#A9BFCF] transition cursor-pointer"
             >
               <X className="h-5 w-5" />
             </button>
@@ -154,16 +154,16 @@ export function ImportArtiaModal({
         </div>
 
         {/* Opções de importação */}
-        <div className="px-6 py-3 bg-surface-container-low dark:bg-[#242229] border-b border-outline-variant/40 dark:border-[#494551] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <div className="px-6 py-3 bg-surface-container-low dark:bg-[#1E3040] border-b border-outline-variant/40 dark:border-[#334D61] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           {isTechLead && colaboradores.length > 0 && (
             <label className="flex flex-col gap-1">
-              <span className="font-semibold text-on-surface-variant dark:text-[#cbc4d2]">
+              <span className="font-semibold text-on-surface-variant dark:text-[#A9BFCF]">
                 Colaborador
               </span>
               <select
                 value={usuarioAlvoId}
                 onChange={(e) => setUsuarioAlvoId(e.target.value)}
-                className="bg-surface-container-lowest dark:bg-[#1d1b20] border border-outline-variant/60 dark:border-[#494551] rounded-lg px-2.5 py-1.5 text-on-surface dark:text-[#e6e0e9]"
+                className="bg-surface-container-lowest dark:bg-[#162430] border border-outline-variant/60 dark:border-[#334D61] rounded-lg px-2.5 py-1.5 text-on-surface dark:text-[#F1F5F8]"
               >
                 {colaboradores.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -175,13 +175,13 @@ export function ImportArtiaModal({
           )}
 
           <label className="flex flex-col gap-1">
-            <span className="font-semibold text-on-surface-variant dark:text-[#cbc4d2]">
-              Tipo no FlowSync
+            <span className="font-semibold text-on-surface-variant dark:text-[#A9BFCF]">
+              Tipo no T+Fluxo
             </span>
             <select
               value={tipoPadrao}
               onChange={(e) => setTipoPadrao(e.target.value as TipoAtividade)}
-              className="bg-surface-container-lowest dark:bg-[#1d1b20] border border-outline-variant/60 dark:border-[#494551] rounded-lg px-2.5 py-1.5 text-on-surface dark:text-[#e6e0e9]"
+              className="bg-surface-container-lowest dark:bg-[#162430] border border-outline-variant/60 dark:border-[#334D61] rounded-lg px-2.5 py-1.5 text-on-surface dark:text-[#F1F5F8]"
             >
               {(Object.keys(TIPO_LABELS) as TipoAtividade[]).map((t) => (
                 <option key={t} value={t}>
@@ -192,13 +192,13 @@ export function ImportArtiaModal({
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="font-semibold text-on-surface-variant dark:text-[#cbc4d2]">
+            <span className="font-semibold text-on-surface-variant dark:text-[#A9BFCF]">
               Status inicial
             </span>
             <select
               value={statusPadrao}
               onChange={(e) => setStatusPadrao(e.target.value as StatusAtividade)}
-              className="bg-surface-container-lowest dark:bg-[#1d1b20] border border-outline-variant/60 dark:border-[#494551] rounded-lg px-2.5 py-1.5 text-on-surface dark:text-[#e6e0e9]"
+              className="bg-surface-container-lowest dark:bg-[#162430] border border-outline-variant/60 dark:border-[#334D61] rounded-lg px-2.5 py-1.5 text-on-surface dark:text-[#F1F5F8]"
             >
               {(['ANDAMENTO', 'ESPERA', 'PROCESSO_VALIDACAO'] as StatusAtividade[]).map(
                 (st) => (
@@ -212,13 +212,13 @@ export function ImportArtiaModal({
 
           {(tipoPadrao === 'PROJETO' || tipoPadrao === 'PAINEL') && (
             <label className="flex flex-col gap-1">
-              <span className="font-semibold text-on-surface-variant dark:text-[#cbc4d2]">
+              <span className="font-semibold text-on-surface-variant dark:text-[#A9BFCF]">
                 Ambiente
               </span>
               <select
                 value={ambientePadrao}
                 onChange={(e) => setAmbientePadrao(e.target.value as Ambiente)}
-                className="bg-surface-container-lowest dark:bg-[#1d1b20] border border-outline-variant/60 dark:border-[#494551] rounded-lg px-2.5 py-1.5 text-on-surface dark:text-[#e6e0e9]"
+                className="bg-surface-container-lowest dark:bg-[#162430] border border-outline-variant/60 dark:border-[#334D61] rounded-lg px-2.5 py-1.5 text-on-surface dark:text-[#F1F5F8]"
               >
                 {(Object.keys(AMBIENTE_LABELS) as Ambiente[]).map((amb) => (
                   <option key={amb} value={amb}>
@@ -240,15 +240,15 @@ export function ImportArtiaModal({
           )}
 
           {loading ? (
-            <div className="py-12 flex flex-col items-center justify-center gap-2 text-on-surface-variant dark:text-[#cbc4d2] text-sm">
+            <div className="py-12 flex flex-col items-center justify-center gap-2 text-on-surface-variant dark:text-[#A9BFCF] text-sm">
               <Loader2 className="h-6 w-6 animate-spin text-primary dark:text-inverse-primary" />
               <span>Consultando atividades pendentes no Artia...</span>
             </div>
           ) : atividades.length === 0 ? (
-            <div className="py-10 text-center text-sm text-on-surface-variant dark:text-[#cbc4d2]">
+            <div className="py-10 text-center text-sm text-on-surface-variant dark:text-[#A9BFCF]">
               {artiaUserNome
                 ? 'Nenhuma atividade pendente encontrada no Artia para este usuário.'
-                : 'Usuário não localizado no Artia pelo e-mail ou nome cadastrado no FlowSync.'}
+                : 'Usuário não localizado no Artia pelo e-mail ou nome cadastrado no T+Fluxo.'}
             </div>
           ) : (
             atividades.map((item) => {
@@ -256,26 +256,26 @@ export function ImportArtiaModal({
               return (
                 <div
                   key={item.artiaActivityId}
-                  className="rounded-xl border border-outline-variant/50 dark:border-[#494551] bg-surface-container-low/60 dark:bg-[#25232b] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="rounded-xl border border-outline-variant/50 dark:border-[#334D61] bg-surface-container-low/60 dark:bg-[#1E3040] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-mono px-2 py-0.5 rounded bg-surface-container dark:bg-[#322f38] text-on-surface-variant dark:text-[#cbc4d2]">
+                      <span className="text-xs font-mono px-2 py-0.5 rounded bg-surface-container dark:bg-[#2F475A] text-on-surface-variant dark:text-[#A9BFCF]">
                         #{item.artiaActivityId}
                       </span>
                       <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-secondary-container/70 dark:bg-primary/25 text-on-secondary-container dark:text-inverse-primary">
                         {item.statusArtia}
                       </span>
-                      <span className="text-xs text-on-surface-variant dark:text-[#cbc4d2]">
+                      <span className="text-xs text-on-surface-variant dark:text-[#A9BFCF]">
                         {item.ehResponsavel ? 'Responsável' : 'Participante'}
                       </span>
                     </div>
 
-                    <h3 className="text-sm font-semibold text-on-surface dark:text-[#e6e0e9] mt-1.5 break-words">
+                    <h3 className="text-sm font-semibold text-on-surface dark:text-[#F1F5F8] mt-1.5 break-words">
                       {item.titulo}
                     </h3>
 
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-on-surface-variant dark:text-[#cbc4d2]">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-on-surface-variant dark:text-[#A9BFCF]">
                       {item.pasta && (
                         <span className="inline-flex items-center gap-1">
                           <Folder className="h-3.5 w-3.5" />
@@ -311,7 +311,7 @@ export function ImportArtiaModal({
                         type="button"
                         disabled={isImporting}
                         onClick={() => handleImportar(item)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-primary hover:opacity-90 dark:bg-primary-container dark:hover:bg-primary text-on-primary transition cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-primary hover:bg-primary-container text-on-primary transition cursor-pointer disabled:opacity-50"
                       >
                         {isImporting ? (
                           <Loader2 className="h-4 w-4 animate-spin" />

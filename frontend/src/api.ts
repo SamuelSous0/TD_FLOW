@@ -9,6 +9,7 @@ import {
   ArtiaTimeEntriesPageResult,
   Atividade,
   AtividadeLog,
+  ConectividadeIntegracoesResumo,
   Usuario,
 } from './types';
 
@@ -181,6 +182,11 @@ export const api = {
   },
 
   listarUsuarios: () => request<{ usuarios: Usuario[] }>('/api/usuarios'),
+
+  obterConectividadeIntegracoes: (forceRefresh = false) =>
+    request<ConectividadeIntegracoesResumo>(
+      `/api/integracoes/conectividade${forceRefresh ? '?refresh=1' : ''}`
+    ),
 
   obterContextoArtia: (forceRefresh = false) =>
     request<ArtiaContextResult>(

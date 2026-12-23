@@ -68,16 +68,16 @@ export const STATUS_VISUAL: Record<
     dotColor: 'bg-primary-container dark:bg-primary-fixed',
   },
   ESPERA: {
-    pillBg: 'bg-error-container dark:bg-[#93000a]/45',
-    pillText: 'text-on-error-container dark:text-[#ffdad6]',
-    ringColor: 'border-error dark:border-[#ffb4ab]',
-    dotColor: 'bg-error dark:bg-[#ffb4ab]',
+    pillBg: 'bg-error-container dark:bg-[#6E1C07]/45',
+    pillText: 'text-on-error-container dark:text-[#FAD4C8]',
+    ringColor: 'border-error dark:border-[#F28D6E]',
+    dotColor: 'bg-error dark:bg-[#F28D6E]',
   },
   CONCLUIDO: {
-    pillBg: 'bg-surface-container-highest dark:bg-[#2b2930]',
-    pillText: 'text-on-surface dark:text-[#e6e0e9]',
-    ringColor: 'border-secondary dark:border-[#cbc4d2]',
-    dotColor: 'bg-secondary dark:bg-[#cbc4d2]',
+    pillBg: 'bg-surface-container-highest dark:bg-[#253948]',
+    pillText: 'text-on-surface dark:text-[#F1F5F8]',
+    ringColor: 'border-secondary dark:border-[#A9BFCF]',
+    dotColor: 'bg-secondary dark:bg-[#A9BFCF]',
   },
 };
 
@@ -89,7 +89,7 @@ const TIPO_PILL: Record<Atividade['tipo'], string> = {
   TRANSFORMACAO_DIGITAL:
     'bg-tertiary-fixed text-on-tertiary-fixed dark:bg-tertiary/35 dark:text-tertiary-fixed',
   CONTATO_GLPI:
-    'bg-error-container text-on-error-container dark:bg-[#93000a]/40 dark:text-[#ffdad6]',
+    'bg-error-container text-on-error-container dark:bg-[#6E1C07]/40 dark:text-[#FAD4C8]',
 };
 
 export const AtividadeCard: React.FC<AtividadeCardProps> = ({
@@ -144,10 +144,10 @@ export const AtividadeCard: React.FC<AtividadeCardProps> = ({
 
   return (
     <div
-      className={`group grid ${gridCols} ${cardPadding} rounded-xl bg-surface-container-lowest dark:bg-[#1d1b20] border transition-all items-center ${
+      className={`group grid ${gridCols} ${cardPadding} rounded-xl bg-surface-container-lowest dark:bg-[#162430] border transition-all items-center ${
         isArtiaError
           ? 'border-error/50 dark:border-error/60 shadow-[0_0_0_1px_rgba(186,26,26,0.08)]'
-          : 'border-outline-variant/40 dark:border-[#494551]/60 hover:border-outline-variant dark:hover:border-[#7a7582]/70 hover:shadow-md'
+          : 'border-outline-variant/40 dark:border-[#334D61]/60 hover:border-outline-variant dark:hover:border-[#5A778E]/70 hover:shadow-md'
       }`}
     >
       {/* COLUNA 1 — NOME DA ATIVIDADE, TIPO E RESPONSÁVEL */}
@@ -161,7 +161,7 @@ export const AtividadeCard: React.FC<AtividadeCardProps> = ({
 
           <div className="min-w-0 space-y-1">
             <h3
-              className={`font-bold text-on-surface dark:text-[#e6e0e9] leading-snug ${
+              className={`font-bold text-on-surface dark:text-[#F1F5F8] leading-snug ${
                 tvLarge ? 'text-lg xl:text-xl' : 'text-sm'
               }`}
             >
@@ -170,7 +170,7 @@ export const AtividadeCard: React.FC<AtividadeCardProps> = ({
 
             {atividade.descricao && (
               <p
-                className={`text-on-surface-variant dark:text-[#cbc4d2] line-clamp-1 ${
+                className={`text-on-surface-variant dark:text-[#A9BFCF] line-clamp-1 ${
                   tvLarge ? 'text-sm xl:text-base' : 'text-xs'
                 }`}
               >
@@ -189,7 +189,7 @@ export const AtividadeCard: React.FC<AtividadeCardProps> = ({
 
               {showResponsavel && (
                 <span
-                  className={`text-outline dark:text-[#cbc4d2]/80 truncate ${
+                  className={`text-outline dark:text-[#A9BFCF]/80 truncate ${
                     tvLarge ? 'text-xs xl:text-sm' : 'text-[11px]'
                   }`}
                 >
@@ -204,7 +204,7 @@ export const AtividadeCard: React.FC<AtividadeCardProps> = ({
                       ? `Alocados: ${participantes.map((p) => p.usuario.nome).join(', ')}`
                       : 'Atividade de Equipe'
                   }
-                  className={`inline-flex items-center gap-1 rounded bg-surface-container dark:bg-[#2b2930] text-on-surface-variant dark:text-[#cbc4d2] font-medium ${
+                  className={`inline-flex items-center gap-1 rounded bg-surface-container dark:bg-[#253948] text-on-surface-variant dark:text-[#A9BFCF] font-medium ${
                     tvLarge ? 'px-2 py-0.5 text-xs' : 'px-1.5 py-0.5 text-[10px]'
                   }`}
                 >
@@ -222,7 +222,7 @@ export const AtividadeCard: React.FC<AtividadeCardProps> = ({
           <button
             onClick={() => onEdit(atividade)}
             title="Editar atividade"
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium text-on-surface-variant dark:text-[#cbc4d2] hover:text-primary dark:hover:text-inverse-primary hover:bg-surface-container dark:hover:bg-[#2b2930] transition shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium text-on-surface-variant dark:text-[#A9BFCF] hover:text-primary dark:hover:text-inverse-primary hover:bg-surface-container dark:hover:bg-[#253948] transition shrink-0 cursor-pointer"
           >
             <Edit3 className="h-3.5 w-3.5" />
           </button>
@@ -239,7 +239,7 @@ export const AtividadeCard: React.FC<AtividadeCardProps> = ({
           {isArtiaError ? (
             <div
               title={atividade.artiaSyncError ?? undefined}
-              className="inline-flex items-center gap-1.5 font-semibold text-error dark:text-[#ffb4ab] text-xs"
+              className="inline-flex items-center gap-1.5 font-semibold text-error dark:text-[#F28D6E] text-xs"
             >
               <AlertCircle className="h-3.5 w-3.5 shrink-0" />
               <span>Falha na sincronia Artia</span>
@@ -264,7 +264,7 @@ export const AtividadeCard: React.FC<AtividadeCardProps> = ({
 
               {aplicaArtia && (
                 <>
-                  <span className="text-outline-variant dark:text-[#494551]">•</span>
+                  <span className="text-outline-variant dark:text-[#334D61]">•</span>
                   {atividade.linkArtia ? (
                     <a
                       href={atividade.linkArtia}
@@ -293,7 +293,7 @@ export const AtividadeCard: React.FC<AtividadeCardProps> = ({
                   target="_blank"
                   rel="noopener noreferrer"
                   title={atividade.linkCommit}
-                  className="inline-flex items-center gap-1 font-mono text-outline dark:text-[#cbc4d2] hover:text-primary dark:hover:text-inverse-primary transition text-[11px]"
+                  className="inline-flex items-center gap-1 font-mono text-outline dark:text-[#A9BFCF] hover:text-primary dark:hover:text-inverse-primary transition text-[11px]"
                 >
                   <GitCommit className="h-3.5 w-3.5" />
                   <span>Commit vinculado</span>
@@ -362,7 +362,7 @@ export const AtividadeCard: React.FC<AtividadeCardProps> = ({
                     onChangeArtiaStatus?.(atividade, id);
                   }
                 }}
-                className="bg-transparent font-bold text-current focus:outline-none cursor-pointer disabled:cursor-not-allowed max-w-[185px] truncate [&>option]:bg-white [&>option]:text-slate-900 dark:[&>option]:bg-[#1d1b20] dark:[&>option]:text-[#e6e0e9]"
+                className="bg-transparent font-bold text-current focus:outline-none cursor-pointer disabled:cursor-not-allowed max-w-[185px] truncate [&>option]:bg-white [&>option]:text-slate-900 dark:[&>option]:bg-[#162430] dark:[&>option]:text-[#F1F5F8]"
               >
                 {!artiaStatusPresente && (
                   <option value="" disabled>
@@ -400,7 +400,7 @@ export const AtividadeCard: React.FC<AtividadeCardProps> = ({
                 onChange={(e) =>
                   onChangeLocalStatus?.(atividade, e.target.value as StatusAtividade)
                 }
-                className="bg-transparent font-bold text-current focus:outline-none cursor-pointer disabled:cursor-not-allowed max-w-[185px] truncate [&>option]:bg-white [&>option]:text-slate-900 dark:[&>option]:bg-[#1d1b20] dark:[&>option]:text-[#e6e0e9]"
+                className="bg-transparent font-bold text-current focus:outline-none cursor-pointer disabled:cursor-not-allowed max-w-[185px] truncate [&>option]:bg-white [&>option]:text-slate-900 dark:[&>option]:bg-[#162430] dark:[&>option]:text-[#F1F5F8]"
               >
                 {(Object.keys(STATUS_LABELS) as StatusAtividade[]).map((key) => (
                   <option key={key} value={key}>
@@ -429,7 +429,7 @@ export const AtividadeCard: React.FC<AtividadeCardProps> = ({
               className={`inline-flex items-center rounded font-medium ${
                 atividade.ambiente === 'PRODUCAO'
                   ? 'bg-primary/15 dark:bg-primary/35 text-primary dark:text-inverse-primary'
-                  : 'bg-surface-container-highest dark:bg-[#2b2930] text-on-surface-variant dark:text-[#cbc4d2]'
+                  : 'bg-surface-container-highest dark:bg-[#253948] text-on-surface-variant dark:text-[#A9BFCF]'
               } ${tvLarge ? 'px-2.5 py-1 text-xs xl:text-sm' : 'px-2 py-0.5 text-[10px]'}`}
             >
               {AMBIENTE_LABELS[atividade.ambiente]}
@@ -463,7 +463,7 @@ export const AtividadeCard: React.FC<AtividadeCardProps> = ({
           )}
 
           {tvLarge && isArtiaError && (
-            <span className="inline-flex items-center gap-1 font-semibold text-error dark:text-[#ffb4ab]">
+            <span className="inline-flex items-center gap-1 font-semibold text-error dark:text-[#F28D6E]">
               <AlertCircle className="h-4 w-4 shrink-0" />
               Falha Artia
             </span>
@@ -496,7 +496,7 @@ export const AtividadeCard: React.FC<AtividadeCardProps> = ({
                   ? 'Modo somente leitura ativo (ARTIA_READ_ONLY=true)'
                   : 'Definir status exato no Artia'
               }
-              className="inline-flex items-center gap-1 text-[11px] text-on-surface-variant dark:text-[#cbc4d2]"
+              className="inline-flex items-center gap-1 text-[11px] text-on-surface-variant dark:text-[#A9BFCF]"
             >
               <span className="text-outline">Artia:</span>
               <select
@@ -509,7 +509,7 @@ export const AtividadeCard: React.FC<AtividadeCardProps> = ({
                     onChangeArtiaStatus?.(atividade, id);
                   }
                 }}
-                className="bg-surface-container dark:bg-[#2b2930] text-on-surface dark:text-[#e6e0e9] rounded px-1.5 py-0.5 text-[11px] font-medium focus:outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed max-w-[160px] truncate"
+                className="bg-surface-container dark:bg-[#253948] text-on-surface dark:text-[#F1F5F8] rounded px-1.5 py-0.5 text-[11px] font-medium focus:outline-none focus:ring-1 focus:ring-primary/40 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed max-w-[160px] truncate"
               >
                 {!artiaStatusPresente && (
                   <option value="" disabled>
@@ -528,7 +528,7 @@ export const AtividadeCard: React.FC<AtividadeCardProps> = ({
 
           {!isArtiaError &&
             atividade.artiaSyncStatus !== 'NAO_APLICAVEL' && (
-              <div className="inline-flex items-center gap-1.5 text-outline dark:text-[#cbc4d2]/75">
+              <div className="inline-flex items-center gap-1.5 text-outline dark:text-[#A9BFCF]/75">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 <span>Artia {atividade.artiaSyncStatus.toLowerCase()}</span>
                 {!isReadOnly && atividade.linkArtia && (
@@ -536,7 +536,7 @@ export const AtividadeCard: React.FC<AtividadeCardProps> = ({
                     onClick={() => onSyncArtia(atividade)}
                     disabled={isSyncing}
                     title="Reenviar atualização para o Artia"
-                    className="p-0.5 rounded hover:bg-surface-container dark:hover:bg-[#2b2930] hover:text-primary transition cursor-pointer"
+                    className="p-0.5 rounded hover:bg-surface-container dark:hover:bg-[#253948] hover:text-primary transition cursor-pointer"
                   >
                     <RefreshCw
                       className={`h-3 w-3 ${isSyncing ? 'animate-spin' : ''}`}
@@ -561,14 +561,14 @@ export const AtividadeCard: React.FC<AtividadeCardProps> = ({
               Última Alteração
             </span>
             <div
-              className={`font-semibold text-on-surface dark:text-[#e6e0e9] truncate ${
+              className={`font-semibold text-on-surface dark:text-[#F1F5F8] truncate ${
                 tvLarge ? 'text-sm xl:text-base' : 'text-xs'
               }`}
             >
               {atividade.ultimaAtualizacaoPor.nome}
             </div>
             <div
-              className={`text-outline dark:text-[#cbc4d2]/80 tabular-nums ${
+              className={`text-outline dark:text-[#A9BFCF]/80 tabular-nums ${
                 tvLarge ? 'text-xs xl:text-sm' : 'text-[10px]'
               }`}
             >
@@ -582,7 +582,7 @@ export const AtividadeCard: React.FC<AtividadeCardProps> = ({
             <button
               onClick={() => onLogHours(atividade)}
               title="Apontar horas, comentar ou alterar status no Artia"
-              className="p-2 rounded-lg hover:bg-surface-container dark:hover:bg-[#2b2930] text-on-surface-variant dark:text-[#cbc4d2] hover:text-primary dark:hover:text-inverse-primary transition cursor-pointer"
+              className="p-2 rounded-lg hover:bg-surface-container dark:hover:bg-[#253948] text-on-surface-variant dark:text-[#A9BFCF] hover:text-primary dark:hover:text-inverse-primary transition cursor-pointer"
             >
               <Clock className="h-4 w-4" />
             </button>
@@ -592,7 +592,7 @@ export const AtividadeCard: React.FC<AtividadeCardProps> = ({
             <button
               onClick={() => onViewLogs(atividade)}
               title="Ver Logs de Auditoria"
-              className="p-2 rounded-lg hover:bg-surface-container dark:hover:bg-[#2b2930] text-on-surface-variant dark:text-[#cbc4d2] hover:text-primary dark:hover:text-inverse-primary transition cursor-pointer"
+              className="p-2 rounded-lg hover:bg-surface-container dark:hover:bg-[#253948] text-on-surface-variant dark:text-[#A9BFCF] hover:text-primary dark:hover:text-inverse-primary transition cursor-pointer"
             >
               <History className="h-4 w-4" />
             </button>

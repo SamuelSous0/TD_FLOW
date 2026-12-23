@@ -239,12 +239,12 @@ export const AtividadeFormModal: React.FC<AtividadeFormModalProps> = ({
   }
 
   const inputClass =
-    'w-full px-3 py-2 rounded-lg border border-outline-variant/50 dark:border-[#494551] bg-surface-container-low dark:bg-[#211f26] text-sm text-on-surface dark:text-[#e6e0e9] placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/30 dark:focus:ring-inverse-primary/30 focus:border-primary dark:focus:border-inverse-primary';
+    'w-full px-3 py-2 rounded-lg border border-outline-variant/50 dark:border-[#334D61] bg-surface-container-low dark:bg-[#1C2D3B] text-sm text-on-surface dark:text-[#F1F5F8] placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/30 dark:focus:ring-inverse-primary/30 focus:border-primary dark:focus:border-inverse-primary';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#141218]/65 backdrop-blur-xs p-4">
-      <div className="bg-surface-container-lowest dark:bg-[#1d1b20] rounded-2xl shadow-2xl border border-outline-variant/40 dark:border-[#494551] w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-outline-variant/30 dark:border-[#494551]/60 bg-surface-container-low dark:bg-[#211f26]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1A24]/65 backdrop-blur-xs p-4">
+      <div className="bg-surface-container-lowest dark:bg-[#162430] rounded-2xl shadow-2xl border border-outline-variant/40 dark:border-[#334D61] w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-outline-variant/30 dark:border-[#334D61]/60 bg-surface-container-low dark:bg-[#1C2D3B]">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
               {isEditing ? 'Editar Atividade' : 'Nova Atividade'}
@@ -286,12 +286,12 @@ export const AtividadeFormModal: React.FC<AtividadeFormModalProps> = ({
                   className={`flex items-start gap-2.5 p-3 rounded-xl border text-left transition cursor-pointer ${
                     escopo === 'INDIVIDUAL'
                       ? 'bg-primary/10 dark:bg-primary/25 border-primary dark:border-inverse-primary'
-                      : 'bg-surface-container-low dark:bg-[#211f26] border-outline-variant/40 dark:border-[#494551] hover:bg-surface-container dark:hover:bg-[#2b2930]'
+                      : 'bg-surface-container-low dark:bg-[#1C2D3B] border-outline-variant/40 dark:border-[#334D61] hover:bg-surface-container dark:hover:bg-[#253948]'
                   }`}
                 >
                   <User className="h-4 w-4 mt-0.5 text-primary dark:text-inverse-primary shrink-0" />
                   <div>
-                    <div className="text-xs font-bold text-on-surface dark:text-[#e6e0e9]">
+                    <div className="text-xs font-bold text-on-surface dark:text-[#F1F5F8]">
                       Atividade Individual
                     </div>
                     <div className="text-[11px] text-outline">
@@ -306,12 +306,12 @@ export const AtividadeFormModal: React.FC<AtividadeFormModalProps> = ({
                   className={`flex items-start gap-2.5 p-3 rounded-xl border text-left transition cursor-pointer ${
                     escopo === 'EQUIPE'
                       ? 'bg-primary/10 dark:bg-primary/25 border-primary dark:border-inverse-primary'
-                      : 'bg-surface-container-low dark:bg-[#211f26] border-outline-variant/40 dark:border-[#494551] hover:bg-surface-container dark:hover:bg-[#2b2930]'
+                      : 'bg-surface-container-low dark:bg-[#1C2D3B] border-outline-variant/40 dark:border-[#334D61] hover:bg-surface-container dark:hover:bg-[#253948]'
                   }`}
                 >
                   <Users className="h-4 w-4 mt-0.5 text-primary dark:text-inverse-primary shrink-0" />
                   <div>
-                    <div className="text-xs font-bold text-on-surface dark:text-[#e6e0e9]">
+                    <div className="text-xs font-bold text-on-surface dark:text-[#F1F5F8]">
                       Alocar para Equipe (Líder)
                     </div>
                     <div className="text-[11px] text-outline">
@@ -321,7 +321,7 @@ export const AtividadeFormModal: React.FC<AtividadeFormModalProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-low dark:bg-[#211f26] border border-outline-variant/40 dark:border-[#494551] text-xs text-on-surface-variant dark:text-[#cbc4d2]">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-low dark:bg-[#1C2D3B] border border-outline-variant/40 dark:border-[#334D61] text-xs text-on-surface-variant dark:text-[#A9BFCF]">
                 <User className="h-3.5 w-3.5 text-primary dark:text-inverse-primary" />
                 <span>
                   <strong>Individual</strong> — atribuída automaticamente a {usuarioAtual.nome}
@@ -459,9 +459,9 @@ export const AtividadeFormModal: React.FC<AtividadeFormModalProps> = ({
               </div>
 
               {isTechLead && escopo === 'EQUIPE' && membrosAlocaveis.length > 1 && (
-                <div className="rounded-xl border border-outline-variant/40 dark:border-[#494551]/70 bg-surface-container-low/60 dark:bg-[#242229] p-3.5 space-y-2">
+                <div className="rounded-xl border border-outline-variant/40 dark:border-[#334D61]/70 bg-surface-container-low/60 dark:bg-[#1E3040] p-3.5 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-on-surface dark:text-[#e6e0e9] inline-flex items-center gap-1.5">
+                    <span className="text-xs font-semibold text-on-surface dark:text-[#F1F5F8] inline-flex items-center gap-1.5">
                       <Users className="h-3.5 w-3.5 text-primary dark:text-inverse-primary" />
                       Participantes alocados adicionais (opcional)
                     </span>
@@ -482,7 +482,7 @@ export const AtividadeFormModal: React.FC<AtividadeFormModalProps> = ({
                             className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
                               selected
                                 ? 'bg-primary text-on-primary border-primary'
-                                : 'bg-surface-container-lowest dark:bg-[#1d1b20] text-on-surface dark:text-[#e6e0e9] border-outline-variant/50 dark:border-[#494551] hover:bg-surface-container dark:hover:bg-[#2b2930]'
+                                : 'bg-surface-container-lowest dark:bg-[#162430] text-on-surface dark:text-[#F1F5F8] border-outline-variant/50 dark:border-[#334D61] hover:bg-surface-container dark:hover:bg-[#253948]'
                             }`}
                           >
                             {selected ? '✓ ' : '+ '}
@@ -556,7 +556,7 @@ export const AtividadeFormModal: React.FC<AtividadeFormModalProps> = ({
             {precisaArtia && (
               <div className="space-y-2">
                 {isTechLead && !isEditing && (
-                  <label className="flex items-center gap-2 text-xs font-medium text-on-surface dark:text-[#e6e0e9] cursor-pointer">
+                  <label className="flex items-center gap-2 text-xs font-medium text-on-surface dark:text-[#F1F5F8] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={criarNoArtia}
@@ -735,7 +735,7 @@ export const AtividadeFormModal: React.FC<AtividadeFormModalProps> = ({
             <button
               type="submit"
               disabled={saving || bloqueioCommitConcluido}
-              className="px-5 py-2 rounded-lg bg-primary hover:opacity-90 dark:bg-primary-container dark:hover:bg-primary disabled:opacity-50 text-on-primary text-xs font-semibold transition shadow-sm cursor-pointer"
+              className="px-5 py-2 rounded-lg bg-primary hover:bg-primary-container disabled:opacity-50 text-on-primary text-xs font-semibold transition shadow-sm cursor-pointer"
             >
               {saving
                 ? 'Salvando...'

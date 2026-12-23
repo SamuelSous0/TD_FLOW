@@ -14,14 +14,14 @@ import { api, ApiError } from '../api';
 import { ArtiaClientSprintSummary, ArtiaSprintHoursResult } from '../types';
 
 const DONUT_COLORS = [
-  '#6750a4', // roxo FlowSync
-  '#0ea5e9', // azul
-  '#10b981', // verde
-  '#f59e0b', // âmbar
-  '#ec4899', // rosa
-  '#14b8a6', // teal
-  '#8b5cf6', // violeta
-  '#f97316', // laranja
+  '#009F9D', // Tascom primary teal
+  '#006968', // Tascom primary-dark
+  '#C4D82E', // Tascom accent lime
+  '#436680', // Tascom neutral-500
+  '#6749ED', // T+ Saúde violeta
+  '#D9820B', // Alert âmbar quente
+  '#E4572E', // Error/ClinicApp
+  '#2337CC', // T+ Connect índigo
 ];
 
 interface DonutSlice {
@@ -66,7 +66,7 @@ function SprintDonutChart({ cliente }: { cliente: ArtiaClientSprintSummary }) {
     cliente.horasDisponiveis !== null && cliente.horasDisponiveis < 0;
 
   return (
-    <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 py-3 pb-4 border-b border-outline-variant/30 dark:border-[#494551]/40">
+    <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 py-3 pb-4 border-b border-outline-variant/30 dark:border-[#334D61]/40">
       <div className="relative h-40 w-40 shrink-0">
         <svg viewBox="0 0 150 150" className="h-full w-full -rotate-90">
           <circle
@@ -75,7 +75,7 @@ function SprintDonutChart({ cliente }: { cliente: ArtiaClientSprintSummary }) {
             r={radius}
             fill="none"
             stroke="currentColor"
-            className="text-surface-container dark:text-[#2b2930]"
+            className="text-surface-container dark:text-[#253948]"
             strokeWidth={strokeWidth}
           />
           {totalBase > 0 &&
@@ -103,7 +103,7 @@ function SprintDonutChart({ cliente }: { cliente: ArtiaClientSprintSummary }) {
             })}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-          <span className="text-base font-extrabold text-on-surface dark:text-[#e6e0e9]">
+          <span className="text-base font-extrabold text-on-surface dark:text-[#F1F5F8]">
             {cliente.horasRealizadas.toFixed(1)}h
           </span>
           <span className="text-[10px] text-outline">
@@ -151,14 +151,14 @@ function SprintDonutChart({ cliente }: { cliente: ArtiaClientSprintSummary }) {
                       className={`truncate ${
                         s.isRestante
                           ? 'text-outline italic'
-                          : 'text-on-surface dark:text-[#e6e0e9] font-medium'
+                          : 'text-on-surface dark:text-[#F1F5F8] font-medium'
                       }`}
                     >
                       {s.label}
                     </span>
                   </span>
-                  <span className="font-mono shrink-0 text-on-surface-variant dark:text-[#cbc4d2]">
-                    <strong className="text-on-surface dark:text-[#e6e0e9]">
+                  <span className="font-mono shrink-0 text-on-surface-variant dark:text-[#A9BFCF]">
+                    <strong className="text-on-surface dark:text-[#F1F5F8]">
                       {s.horas.toFixed(2)}h
                     </strong>{' '}
                     ({pct}%)
@@ -219,7 +219,7 @@ export function SprintHorasPanel() {
   return (
     <section className="space-y-6">
       {/* Cabeçalho com filtro de mês/ano */}
-      <div className="bg-surface-container-lowest dark:bg-[#1d1b20] border border-outline-variant/40 dark:border-[#494551]/60 rounded-xl px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-surface-container-lowest dark:bg-[#162430] border border-outline-variant/40 dark:border-[#334D61]/60 rounded-xl px-6 py-4 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-bold tracking-tight text-primary dark:text-inverse-primary">
             Horas por Cliente / Sprint — Artia
@@ -234,13 +234,13 @@ export function SprintHorasPanel() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <label className="inline-flex items-center gap-2 bg-surface-container dark:bg-[#2b2930] px-3 py-1.5 rounded-lg text-xs text-on-surface dark:text-[#e6e0e9]">
+          <label className="inline-flex items-center gap-2 bg-surface-container dark:bg-[#253948] px-3 py-1.5 rounded-lg text-xs text-on-surface dark:text-[#F1F5F8]">
             <Calendar className="h-3.5 w-3.5 text-primary dark:text-inverse-primary" />
             <input
               type="month"
               value={monthValue}
               onChange={(e) => setMonthValue(e.target.value)}
-              className="bg-transparent border-none focus:outline-none text-xs font-medium text-on-surface dark:text-[#e6e0e9]"
+              className="bg-transparent border-none focus:outline-none text-xs font-medium text-on-surface dark:text-[#F1F5F8]"
             />
           </label>
 
@@ -248,7 +248,7 @@ export function SprintHorasPanel() {
             type="button"
             onClick={() => carregar(true)}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-surface-container dark:bg-[#2b2930] hover:bg-surface-container-high dark:hover:bg-[#322f35] text-on-surface dark:text-[#e6e0e9] transition cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-surface-container dark:bg-[#253948] hover:bg-surface-container-high dark:hover:bg-[#2F475A] text-on-surface dark:text-[#F1F5F8] transition cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Atualizar
@@ -266,12 +266,12 @@ export function SprintHorasPanel() {
       {/* KPIs da Sprint */}
       {dados && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-surface-container-lowest dark:bg-[#1d1b20] border border-outline-variant/40 dark:border-[#494551]/60 rounded-xl p-5 flex items-center justify-between">
+          <div className="bg-surface-container-lowest dark:bg-[#162430] border border-outline-variant/40 dark:border-[#334D61]/60 rounded-xl p-5 flex items-center justify-between">
             <div>
               <div className="text-[11px] font-bold uppercase tracking-wider text-outline">
                 Clientes na Sprint ({dados.mesAno})
               </div>
-              <div className="text-3xl font-extrabold text-on-surface dark:text-[#e6e0e9] mt-1">
+              <div className="text-3xl font-extrabold text-on-surface dark:text-[#F1F5F8] mt-1">
                 {dados.totalClientes}
               </div>
             </div>
@@ -280,7 +280,7 @@ export function SprintHorasPanel() {
             </div>
           </div>
 
-          <div className="bg-surface-container-lowest dark:bg-[#1d1b20] border border-outline-variant/40 dark:border-[#494551]/60 rounded-xl p-5 flex items-center justify-between">
+          <div className="bg-surface-container-lowest dark:bg-[#162430] border border-outline-variant/40 dark:border-[#334D61]/60 rounded-xl p-5 flex items-center justify-between">
             <div>
               <div className="text-[11px] font-bold uppercase tracking-wider text-outline">
                 Horas Apontadas (Total)
@@ -294,12 +294,12 @@ export function SprintHorasPanel() {
             </div>
           </div>
 
-          <div className="bg-surface-container-lowest dark:bg-[#1d1b20] border border-outline-variant/40 dark:border-[#494551]/60 rounded-xl p-5 flex items-center justify-between">
+          <div className="bg-surface-container-lowest dark:bg-[#162430] border border-outline-variant/40 dark:border-[#334D61]/60 rounded-xl p-5 flex items-center justify-between">
             <div>
               <div className="text-[11px] font-bold uppercase tracking-wider text-outline">
                 Atividades Contabilizadas
               </div>
-              <div className="text-3xl font-extrabold text-on-surface dark:text-[#e6e0e9] mt-1">
+              <div className="text-3xl font-extrabold text-on-surface dark:text-[#F1F5F8] mt-1">
                 {dados.totalAtividades}
               </div>
             </div>
@@ -314,9 +314,9 @@ export function SprintHorasPanel() {
           <span>Contabilizando horas das sprints no Artia...</span>
         </div>
       ) : !dados || dados.clientes.length === 0 ? (
-        <div className="bg-surface-container-lowest dark:bg-[#1d1b20] rounded-xl border border-outline-variant/40 dark:border-[#494551]/60 py-14 text-center text-sm text-outline">
+        <div className="bg-surface-container-lowest dark:bg-[#162430] rounded-xl border border-outline-variant/40 dark:border-[#334D61]/60 py-14 text-center text-sm text-outline">
           Nenhuma pasta de Sprint encontrada para{' '}
-          <strong className="text-on-surface dark:text-[#e6e0e9]">
+          <strong className="text-on-surface dark:text-[#F1F5F8]">
             {monthInputToMesAno(monthValue)}
           </strong>
           .
@@ -335,19 +335,19 @@ export function SprintHorasPanel() {
             return (
               <div
                 key={c.folderId}
-                className="bg-surface-container-lowest dark:bg-[#1d1b20] border border-outline-variant/40 dark:border-[#494551]/60 rounded-xl overflow-hidden"
+                className="bg-surface-container-lowest dark:bg-[#162430] border border-outline-variant/40 dark:border-[#334D61]/60 rounded-xl overflow-hidden"
               >
                 <button
                   type="button"
                   onClick={() => setExpandidoId(aberto ? null : c.folderId)}
-                  className="w-full px-5 py-4 flex flex-wrap items-center justify-between gap-4 text-left hover:bg-surface-container-low/60 dark:hover:bg-[#242229] transition cursor-pointer"
+                  className="w-full px-5 py-4 flex flex-wrap items-center justify-between gap-4 text-left hover:bg-surface-container-low/60 dark:hover:bg-[#1E3040] transition cursor-pointer"
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-2.5 flex-wrap">
-                      <span className="text-base font-bold text-on-surface dark:text-[#e6e0e9]">
+                      <span className="text-base font-bold text-on-surface dark:text-[#F1F5F8]">
                         {c.cliente}
                       </span>
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-surface-container dark:bg-[#2b2930] text-outline font-medium">
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-surface-container dark:bg-[#253948] text-outline font-medium">
                         {c.sprintNome}
                       </span>
                     </div>
@@ -357,7 +357,7 @@ export function SprintHorasPanel() {
                     </div>
                     {usoPct !== null && (
                       <div className="max-w-xs pt-1">
-                        <div className="h-1.5 w-full rounded-full bg-surface-container dark:bg-[#2b2930] overflow-hidden">
+                        <div className="h-1.5 w-full rounded-full bg-surface-container dark:bg-[#253948] overflow-hidden">
                           <div
                             className={`h-full rounded-full ${
                               estourado
@@ -409,7 +409,7 @@ export function SprintHorasPanel() {
                 </button>
 
                 {aberto && (
-                  <div className="border-t border-outline-variant/40 dark:border-[#494551]/60 px-5 py-3 bg-surface-container-low/40 dark:bg-[#19171c] space-y-3">
+                  <div className="border-t border-outline-variant/40 dark:border-[#334D61]/60 px-5 py-3 bg-surface-container-low/40 dark:bg-[#13202B] space-y-3">
                     <SprintDonutChart cliente={c} />
 
                     {c.atividades.length === 0 ? (
@@ -417,14 +417,14 @@ export function SprintHorasPanel() {
                         Nenhuma atividade registrada nesta sprint.
                       </p>
                     ) : (
-                      <div className="divide-y divide-outline-variant/30 dark:divide-[#494551]/40">
+                      <div className="divide-y divide-outline-variant/30 dark:divide-[#334D61]/40">
                         {c.atividades.map((a) => (
                           <div
                             key={a.artiaActivityId}
                             className="py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs"
                           >
                             <div className="min-w-0 flex-1">
-                              <div className="font-medium text-on-surface dark:text-[#e6e0e9] break-words">
+                              <div className="font-medium text-on-surface dark:text-[#F1F5F8] break-words">
                                 {a.titulo}
                               </div>
                               <div className="text-[11px] text-outline mt-0.5 flex flex-wrap items-center gap-2">
@@ -453,7 +453,7 @@ export function SprintHorasPanel() {
                                 )}
                               </div>
                             </div>
-                            <div className="shrink-0 text-right font-mono font-bold text-on-surface dark:text-[#e6e0e9]">
+                            <div className="shrink-0 text-right font-mono font-bold text-on-surface dark:text-[#F1F5F8]">
                               {a.horasRealizadas.toFixed(2)}h
                             </div>
                           </div>

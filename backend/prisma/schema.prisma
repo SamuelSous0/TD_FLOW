@@ -56,6 +56,22 @@ enum AcaoLog {
   APONTAMENTO_HORAS_ARTIA
 }
 
+enum ServicoConectividade {
+  ARTIA_AUTH
+  ARTIA_GRAPHQL
+  GLPI
+  NEON_DB
+  SMTP
+}
+
+enum StatusConectividade {
+  OK
+  INDISPONIVEL
+  TIMEOUT
+  ERRO_AUTENTICACAO
+  ERRO
+}
+
 model Usuario {
   id            String   @id @default(uuid()) @db.Uuid
   nome          String   @db.VarChar(120)
@@ -72,6 +88,7 @@ model Usuario {
   participacoesAtividade    AtividadeParticipante[]
   logs                      AtividadeLog[]
   apontamentosHoras         ApontamentoHoras[]
+  logsConectividade         ConectividadeLog[]
 
   @@index([perfil])
   @@map("usuarios")
@@ -197,4 +214,26 @@ model AtividadeLog {
   @@index([acao])
   @@index([criadoEm(sort: Desc)])
   @@map("atividade_logs")
+}
+
+model ConectividadeLog {
+  id         String               @id @default(uuid()) @db.Uuid
+  servico    ServicoConectividade
+  status     StatusConectividade
+  operacao   String               @db.VarChar(120)
+  endpoint   String?              @db.VarChar(255)
+  httpStatus Int?                 @map("http_status")
+  latenciaMs Int?                 @map("latencia_ms")
+  requestId  String?              @map("request_id") @db.VarChar(120)
+  mensagem   String?              @db.Text
+  detalhes   Json?
+  usuarioId  String?              @map("usuario_id") @db.Uuid
+  criadoEm   DateTime             @default(now()) @map("criado_em")
+
+  usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([servico, criadoEm(sort: Desc)])
+  @@index([status, criadoEm(sort: Desc)])
+  @@index([criadoEm(sort: Desc)])
+  @@map("conectividade_logs")
 }
